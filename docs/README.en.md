@@ -26,7 +26,7 @@ Launch **Fastmark** from the application menu, or select it under **Open With** 
 Install the Xcode Command Line Tools and Homebrew, then run these commands from the repository root.
 
 ```sh
-brew install cmake ninja rust qtbase qtsvg extra-cmake-modules gettext xz
+brew install cmake ninja rust qtbase qtsvg qttools qttranslations extra-cmake-modules gettext xz
 make
 make install
 open -a /Applications/Fastmark.app

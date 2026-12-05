@@ -1,6 +1,9 @@
 #include "editor.h"
 #include "language.h"
 #include "preview.h"
+#ifdef Q_OS_MACOS
+#include "mac_titlebar.h"
+#endif
 #include <KSyntaxHighlighting/Definition>
 #include <KSyntaxHighlighting/SyntaxHighlighter>
 #include <KSyntaxHighlighting/Theme>
@@ -11,6 +14,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
@@ -22,6 +26,8 @@
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTextBlock>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include <QFile>
 #include <algorithm>
 
@@ -54,24 +60,84 @@ QString SourceEdit::markdownText() const {
     return document()->toRawText().replace(QChar::ParagraphSeparator, u'\n');
 }
 
+static QWidget *documentPane(QWidget *content, const QString &name, const QString &detail,
+                             QPalette::ColorRole background) {
+    auto *pane = new QWidget;
+    pane->setBackgroundRole(background);
+    pane->setAutoFillBackground(true);
+    auto *layout = new QVBoxLayout(pane);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+
+    auto *header = new QHBoxLayout;
+    header->setContentsMargins(18, 5, 18, 4);
+    auto *label = new QLabel(name, pane);
+    auto *description = new QLabel(detail, pane);
+    auto font = pane->font();
+    font.setPointSizeF(qMax(9., pane->fontInfo().pointSizeF() - 1));
+    for (auto *item : {label, description}) {
+        item->setFont(font);
+        item->setForegroundRole(QPalette::Text);
+    }
+    header->addWidget(label);
+    header->addStretch();
+    header->addWidget(description);
+    layout->addLayout(header);
+    auto *rule = new QFrame(pane);
+    rule->setFixedHeight(1);
+    rule->setBackgroundRole(QPalette::Midlight);
+    rule->setAutoFillBackground(true);
+    layout->addWidget(rule);
+    layout->addWidget(content, 1);
+    content->setAccessibleName(name);
+    return pane;
+}
+
+static void addViewControls(Editor *window, QActionGroup *modes, QAction *open, QAction *save) {
+#ifdef Q_OS_MACOS
+    if (QGuiApplication::platformName() == "cocoa" && window->menuBar()->isNativeMenuBar()
+        && installMacViewSelector(window, modes))
+        return;
+#endif
+    auto *toolbar = new KToolBar(window, true, false);
+    toolbar->setObjectName("mainToolBar");
+    toolbar->setWindowTitle(Editor::tr("Toolbar"));
+    toolbar->setMovable(false);
+    toolbar->setIconSize(QSize(16, 16));
+    toolbar->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    window->addToolBar(toolbar);
+    for (auto *action : {open, save}) {
+        toolbar->addAction(action);
+        auto *button = qobject_cast<QToolButton *>(toolbar->widgetForAction(action));
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setAutoRaise(false);
+    }
+    auto *spacer = new QWidget(toolbar);
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    toolbar->addWidget(spacer);
+    toolbar->addActions(modes->actions());
+}
+
 Editor::Editor() {
     setAcceptDrops(true);
     resize(1100, 730);
     splitter = new QSplitter(this);
-    source = new SourceEdit(splitter);
+    source = new SourceEdit;
     source->setObjectName("source");
     source->setFrameShape(QFrame::NoFrame);
     auto font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    font.setPointSizeF(qMax(font.pointSizeF(), fontInfo().pointSizeF()));
     source->setFont(font);
     source->document()->setDocumentMargin(18);
     source->setTabStopDistance(QFontMetricsF(font).horizontalAdvance(' ') * 4);
     highlight = new KSyntaxHighlighting::SyntaxHighlighter(source->document());
     highlight->setDefinition(syntax.definitionForName("Markdown"));
-    preview = new Preview([this] { return source->markdownText(); }, splitter);
-    splitter->addWidget(source);
-    splitter->addWidget(preview);
+    preview = new Preview([this] { return source->markdownText(); }, nullptr);
+    splitter->addWidget(documentPane(source, tr("Source"), QStringLiteral("Markdown"), QPalette::AlternateBase));
+    splitter->addWidget(documentPane(preview, tr("Preview"), tr("Typeset"), QPalette::Base));
     splitter->setChildrenCollapsible(false);
-    splitter->setSizes({535, 565});
+    splitter->setHandleWidth(1);
+    splitter->setSizes({517, 583});
     setCentralWidget(splitter);
     qApp->installEventFilter(this);
     colors();
@@ -79,12 +145,6 @@ Editor::Editor() {
     auto fileMenu = menuBar()->addMenu(tr("&File"));
     auto editMenu = menuBar()->addMenu(tr("&Edit"));
     auto viewMenu = menuBar()->addMenu(tr("&View"));
-    auto toolbar = new KToolBar(this, true, false);
-    toolbar->setObjectName("mainToolBar");
-    toolbar->setWindowTitle(tr("Toolbar"));
-    toolbar->setMovable(false);
-    toolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    addToolBar(toolbar);
     auto add = [this](QMenu *menu, const QString &name, const QString &icon, QKeySequence shortcut, auto fn) {
         auto action = menu->addAction(QIcon::fromTheme(icon), name);
         action->setShortcut(shortcut);
@@ -99,13 +159,13 @@ Editor::Editor() {
                 setMode(1);
         }
     });
-    toolbar->addAction(add(fileMenu, tr("Open…"), "document-open", QKeySequence::Open, [this] {
+    auto openAction = add(fileMenu, tr("Open…"), "document-open", QKeySequence::Open, [this] {
         const auto name = QFileDialog::getOpenFileName(
             this, tr("Open Markdown File"), path, tr("Markdown (*.md *.markdown *.mkd *.mdown);;All Files (*)"));
         if (!name.isEmpty())
             openPath(name);
-    }));
-    toolbar->addAction(add(fileMenu, tr("Save"), "document-save", QKeySequence::Save, [this] { save(); }));
+    });
+    auto saveAction = add(fileMenu, tr("Save"), "document-save", QKeySequence::Save, [this] { save(); });
     add(fileMenu, tr("Save As…"), "document-save-as", QKeySequence::SaveAs, [this] { save(true); });
     fileMenu->addSeparator();
     add(fileMenu, tr("Close"), "window-close", QKeySequence::Close, [this] { close(); });
@@ -116,7 +176,6 @@ Editor::Editor() {
     connect(source, &QPlainTextEdit::undoAvailable, undo, &QAction::setEnabled);
     connect(source, &QPlainTextEdit::redoAvailable, redo, &QAction::setEnabled);
 
-    toolbar->addSeparator();
     modeActions = new QActionGroup(this);
     const QStringList names{tr("Editor"), tr("Split View"), tr("Preview")};
     const QStringList icons{"document-edit", "view-split-left-right", "document-preview"};
@@ -127,8 +186,8 @@ Editor::Editor() {
         action->setCheckable(true);
         modeActions->addAction(action);
         action->setChecked(i == currentMode);
-        toolbar->addAction(action);
     }
+    addViewControls(this, modeActions, openAction, saveAction);
     viewMenu->addSeparator();
     auto tracking = viewMenu->addAction(tr("Synchronize Scrolling"));
     tracking->setObjectName("syncScroll");
@@ -148,6 +207,9 @@ Editor::Editor() {
         QScopedValueRollback guard(applyingScroll, true);
         source->scrollToLine(line);
     });
+    auto *format = new QLabel(QStringLiteral("Markdown"));
+    format->setContentsMargins(8, 0, 0, 0);
+    statusBar()->addWidget(format);
     position = new QLabel;
     position->setContentsMargins(8, 0, 8, 0);
     statusBar()->addPermanentWidget(position);
@@ -168,6 +230,11 @@ Editor::Editor() {
 void Editor::colors() {
     if (!highlight)
         return;
+    auto sourcePalette = palette();
+    for (auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled})
+        sourcePalette.setBrush(group, QPalette::Base, palette().brush(group, QPalette::AlternateBase));
+    source->setPalette(sourcePalette);
+    // AlternateBase can be translucent white on a dark macOS window.
     highlight->setTheme(syntax.defaultTheme(palette().base().color().lightness() < 128
                                                 ? KSyntaxHighlighting::Repository::DarkTheme
                                                 : KSyntaxHighlighting::Repository::LightTheme));
@@ -213,8 +280,8 @@ void Editor::setMode(int mode) {
     modeActions->actions().at(mode)->setChecked(true);
     preview->setScrollSync(false);
     preview->setActive(mode != 0);
-    source->setVisible(mode != 2);
-    preview->setVisible(mode != 0);
+    splitter->widget(0)->setVisible(mode != 2);
+    splitter->widget(1)->setVisible(mode != 0);
     if (mode == 1 && follow) {
         preview->setScrollSync(true);
         if (fromPreview)
@@ -228,7 +295,10 @@ void Editor::setMode(int mode) {
         source->setFocus();
 }
 void Editor::title() {
-    setWindowTitle((path.isEmpty() ? tr("Untitled") : QFileInfo(path).fileName()) + "[*] — Fastmark");
+    auto caption = (path.isEmpty() ? tr("Untitled") : QFileInfo(path).fileName()) + "[*]";
+    if (QGuiApplication::platformName() != "cocoa")
+        caption += " — Fastmark";
+    setWindowTitle(caption);
     setWindowModified(source->document()->isModified());
 }
 void Editor::install(const QString &name, const QString &text) {
