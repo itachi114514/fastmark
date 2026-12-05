@@ -49,6 +49,7 @@ package() {
     for readme in README.md README.en.md; do
         sed -E -e "s@\]\(\.\./(src/|native/)@]($url/tree/main/\1@g" \
             -e "s@\]\((benchmarks/)@]($url/blob/main/docs/\1@g" \
+            -e 's@\(\.\./README\.md\)@(README.md)@g' \
             -e 's@\(\.\./LICENSE\)@(../../licenses/fastmark/LICENSE)@g' \
             -e 's@\(\.\./assets/math/OFL\.txt\)@(../../licenses/fastmark/math-fonts/OFL.txt)@g' \
             "docs/$readme" > "$docdir/$readme"

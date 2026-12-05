@@ -1,14 +1,16 @@
 # Fastmark
 
-[简体中文](README.md) · English
+[简体中文](../README.md) · **English**
 
-Fastmark is a Markdown editor for Linux and macOS. Edit source and check the rendered document side by side in one window, with offline math preview. The main branch uses Rust to parse Markdown, Qt 6 to render text, and JKQTMathText to typeset formulas.
+Fastmark is a lightweight, high-performance Markdown editor and viewer for Linux and macOS, built around a Rust core. In a Linux benchmark of 11 popular apps, Fastmark opened documents fastest and used the least memory at every file size tested. Even with a 2 MiB document, it could jump from the first page to the last in about 10 ms.
+
+Fastmark typesets complex inline and display equations, including nested fractions, matrices and multiline equations aligned at the equals sign. It also supports common Markdown extensions such as tables, task lists, footnotes and strikethrough.
 
 ## Editing and preview
 
 - **Synchronized scrolling.** Scroll either pane to bring the corresponding paragraph into view in the other. Switch to the editor alone for writing or a full-window preview for proofreading.
 - **Markdown.** Fastmark supports CommonMark, tables, task lists, strikethrough, footnotes, and fenced code blocks. Image paths are relative to the document directory. HTTP(S) links open in the default browser. Raw HTML appears as text.
-- **Math.** Use `$x^2$` for inline math and `$$…$$` for display math. If a formula fails to parse, the preview shows its source. The [formula layout examples](examples/formula-layout.md) cover common notation.
+- **Math.** Use `$x^2$` for inline math and `$$…$$` for display math. The [formula layout examples](examples/formula-layout.md) cover common notation.
 - **Saving.** Fastmark replaces files atomically and preserves the UTF-8 BOM, LF or CRLF line endings, and the presence or absence of a final newline. If another program changes the file on disk, Fastmark prompts you to save your edits under a different name.
 
 ## Install on Arch Linux
