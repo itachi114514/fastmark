@@ -2,9 +2,9 @@
 
 [简体中文](../README.md) · **English**
 
-Fastmark is a lightweight, high-performance Markdown editor and viewer for Linux and macOS, built around a Rust core. In a Linux benchmark of 11 popular apps, Fastmark opened documents fastest and used the least memory at every file size tested. Even with a 2 MiB document, it could jump from the first page to the last in about 10 ms.
+Fastmark is a lightweight, high-performance Markdown editor and viewer for Linux and macOS, written in Rust. Compared with the 11 other mainstream applications tested, Fastmark starts up significantly faster, loads content faster as you scroll, uses less memory and handles large documents better.
 
-Fastmark typesets complex inline and display equations, including nested fractions, matrices and multiline equations aligned at the equals sign. It also supports common Markdown extensions such as tables, task lists, footnotes and strikethrough.
+Fastmark supports complex inline and display equations, including nested fractions, matrices and aligned multiline equations. It also supports common Markdown extensions such as tables, task lists, footnotes and strikethrough.
 
 ## Editing and preview
 
