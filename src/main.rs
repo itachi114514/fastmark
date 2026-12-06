@@ -5,7 +5,6 @@ mod markdown;
 
 use std::{
     ffi::{CString, c_char},
-    os::unix::ffi::OsStrExt,
     process::ExitCode,
 };
 unsafe extern "C" {
@@ -41,15 +40,31 @@ fn main() -> ExitCode {
             println!("fastmark {}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
-        if (!literal && arg.as_bytes().starts_with(b"-")) || path.is_some() {
+        if (!literal && arg.as_encoded_bytes().starts_with(b"-")) || path.is_some() {
             eprintln!("{usage}");
             return ExitCode::FAILURE;
         }
-        path = Some(CString::new(arg.as_bytes()).unwrap());
+        #[cfg(windows)]
+        if arg.to_str().is_none() {
+            eprintln!(
+                "{}",
+                language::message(
+                    "Invalid Unicode file name.",
+                    "文件名包含无效的 Unicode 字符。"
+                )
+            );
+            return ExitCode::FAILURE;
+        }
+        path = Some(CString::new(arg.as_encoded_bytes()).unwrap());
     }
-    let mut program = CString::new(std::env::args_os().next().unwrap_or_default().as_bytes())
-        .unwrap()
-        .into_bytes_with_nul();
+    let mut program = CString::new(
+        std::env::args_os()
+            .next()
+            .unwrap_or_default()
+            .as_encoded_bytes(),
+    )
+    .unwrap()
+    .into_bytes_with_nul();
     let code = unsafe {
         fastmark_kde_run(
             program.as_mut_ptr().cast(),

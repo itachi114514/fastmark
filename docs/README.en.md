@@ -2,7 +2,7 @@
 
 [简体中文](../README.md) · **English**
 
-Fastmark is a lightweight, high-performance Markdown editor and viewer for Linux and macOS, written in Rust. Compared with the 11 other mainstream applications tested, Fastmark starts up significantly faster, loads content faster as you scroll, uses less memory and handles large documents better.
+Fastmark is a lightweight, high-performance Markdown editor and viewer for Linux, macOS and Windows, written in Rust. Compared with the 11 other mainstream applications tested, Fastmark starts up significantly faster, loads content faster as you scroll, uses less memory and handles large documents better.
 
 Fastmark supports complex inline and display equations, including nested fractions, matrices and aligned multiline equations. It also supports common Markdown extensions such as tables, task lists, footnotes and strikethrough.
 
@@ -22,6 +22,18 @@ yay -S fastmark
 ```
 
 Launch **Fastmark** from the application menu, or select it under **Open With** in Dolphin.
+
+## Build from source on Windows
+
+On 64-bit Windows, install [MSYS2](https://www.msys2.org/), open the **MSYS2 UCRT64** terminal, and update with `pacman -Syu`. If prompted to restart the terminal, reopen UCRT64 and repeat the update. From the repository root, run the following commands.
+
+```sh
+pacman -S --needed mingw-w64-ucrt-x86_64-{rust,gcc,cmake,ninja,qt6-tools,qt6-svg,qt6-translations,kxmlgui,syntax-highlighting,jkqtplotter}
+cargo build --release --locked
+./target/release/fastmark.exe "docs/examples/example.md"
+```
+
+Run `cargo test --release --locked -- --include-ignored` for the unit and graphical editor tests. To launch from Explorer, run `install -m755 target/release/fastmark.exe /ucrt64/bin/fastmark.exe` and create a shortcut to that executable. It uses the DLLs and Qt plugins from the same UCRT64 installation.
 
 ## Install from source on macOS
 

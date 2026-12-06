@@ -1,15 +1,15 @@
 <RCC><qresource prefix="/fastmark">
   <file alias="fastmark.svg">../assets/fastmark.svg</file>
-  <file alias="math/Bold.woff2">../assets/math/Bold.woff2</file>
-  <file alias="math/BoldItalic.woff2">../assets/math/BoldItalic.woff2</file>
-  <file alias="math/CalligraphicRegular.woff2">../assets/math/CalligraphicRegular.woff2</file>
-  <file alias="math/CalligraphicBold.woff2">../assets/math/CalligraphicBold.woff2</file>
-  <file alias="math/Script.woff2">../assets/math/Script.woff2</file>
-  <file alias="math/FrakturRegular.woff2">../assets/math/FrakturRegular.woff2</file>
-  <file alias="math/FrakturBold.woff2">../assets/math/FrakturBold.woff2</file>
-  <file alias="math/Variants.woff2">../assets/math/Variants.woff2</file>
-  <file alias="math/Display.woff2">../assets/math/Display.woff2</file>
-  <file alias="math/Italic.woff2">../assets/math/Italic.woff2</file>
+  <file alias="math/Bold.ttf">../assets/math/Bold.ttf</file>
+  <file alias="math/BoldItalic.ttf">../assets/math/BoldItalic.ttf</file>
+  <file alias="math/CalligraphicRegular.ttf">../assets/math/CalligraphicRegular.ttf</file>
+  <file alias="math/CalligraphicBold.ttf">../assets/math/CalligraphicBold.ttf</file>
+  <file alias="math/Script.ttf">../assets/math/Script.ttf</file>
+  <file alias="math/FrakturRegular.ttf">../assets/math/FrakturRegular.ttf</file>
+  <file alias="math/FrakturBold.ttf">../assets/math/FrakturBold.ttf</file>
+  <file alias="math/Variants.ttf">../assets/math/Variants.ttf</file>
+  <file alias="math/Display.ttf">../assets/math/Display.ttf</file>
+  <file alias="math/Italic.ttf">../assets/math/Italic.ttf</file>
   <file alias="math/OFL.txt">../assets/math/OFL.txt</file>
-  <file alias="math/Regular.woff2">../assets/math/Regular.woff2</file>
+  <file alias="math/Regular.ttf">../assets/math/Regular.ttf</file>
 </qresource></RCC>

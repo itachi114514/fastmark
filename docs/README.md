@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md)
 
-Fastmark 是适用于 Linux 和 macOS 的轻量高性能 Markdown 编辑器和阅读器，由 Rust 编写。Fastmark 的启动速度，滚动加载速度，内存占用与对大型文档的支持均大幅领先其它 11 款主流参测应用。
+Fastmark 是适用于 Linux、macOS 和 Windows 的轻量高性能 Markdown 编辑器和阅读器，由 Rust 编写。Fastmark 的启动速度，滚动加载速度，内存占用与对大型文档的支持均大幅领先其它 11 款主流参测应用。
 
 Fastmark 支持各种复杂公式，如行内公式和独立公式，支持嵌套分式、矩阵和多行等式对齐，也支持表格、任务列表、脚注和删除线等常用 Markdown 扩展语法。
 
@@ -22,6 +22,18 @@ yay -S fastmark
 ```
 
 安装后可从应用菜单启动 **Fastmark**，也可在 Dolphin 的“打开方式”中选择它。
+
+## 在 Windows 上从源码构建
+
+在 64 位 Windows 上安装 [MSYS2](https://www.msys2.org/)，打开 **MSYS2 UCRT64** 终端并用 `pacman -Syu` 更新。如果提示重启终端，重新打开 UCRT64 并再次更新。进入仓库根目录后运行：
+
+```sh
+pacman -S --needed mingw-w64-ucrt-x86_64-{rust,gcc,cmake,ninja,qt6-tools,qt6-svg,qt6-translations,kxmlgui,syntax-highlighting,jkqtplotter}
+cargo build --release --locked
+./target/release/fastmark.exe "docs/examples/示例.md"
+```
+
+运行 `cargo test --release --locked -- --include-ignored` 可执行单元测试和编辑器图形回归测试。若要从资源管理器启动，运行 `install -m755 target/release/fastmark.exe /ucrt64/bin/fastmark.exe`，然后为该文件创建快捷方式。运行时使用同一套 UCRT64 环境中的 DLL 和 Qt 插件。
 
 ## 在 macOS 上从源码安装
 

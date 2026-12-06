@@ -15,7 +15,17 @@ fn main() {
     }
     println!("cargo:rerun-if-env-changed=CMAKE_PREFIX_PATH");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    run(Command::new("cmake")
+    let os = env::var("CARGO_CFG_TARGET_OS").unwrap();
+    let mut configure = Command::new("cmake");
+    if os == "windows" {
+        assert_eq!(
+            env::var("CARGO_CFG_TARGET_ENV").as_deref(),
+            Ok("gnu"),
+            "Build Fastmark in the MSYS2 UCRT64 environment with its Rust toolchain"
+        );
+        configure.args(["-G", "Ninja"]);
+    }
+    run(configure
         .arg("-S")
         .arg("native")
         .arg("-B")
@@ -28,10 +38,15 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=fastmark_kde");
     let libraries = fs::read_to_string(out.join("qt-libraries.txt")).unwrap();
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        link_macos(&libraries);
-    } else {
-        link_linux(&libraries);
+    match os.as_str() {
+        "windows" => {
+            for library in libraries.lines() {
+                println!("cargo:rustc-link-arg={library}");
+            }
+            println!("cargo:rustc-link-lib=dylib=stdc++");
+        }
+        "macos" => link_macos(&libraries),
+        _ => link_linux(&libraries),
     }
 }
 

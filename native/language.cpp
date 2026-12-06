@@ -5,7 +5,13 @@
 #include <QTranslator>
 
 extern "C" bool fastmark_uses_chinese() {
-    for (const auto &tag : QLocale::system().uiLanguages()) {
+    auto languages = QLocale::system().uiLanguages();
+#ifdef Q_OS_WIN
+    // The Windows locale backend gets its preferences from the OS.
+    const auto preferred = qEnvironmentVariable("LANGUAGE").split(':', Qt::SkipEmptyParts);
+    languages = preferred + languages;
+#endif
+    for (const auto &tag : languages) {
         const auto language = QLocale(tag).language();
         if (language == QLocale::Chinese)
             return true;

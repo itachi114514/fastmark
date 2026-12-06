@@ -238,10 +238,18 @@ void Editor::install(const QString &name, const QString &text) {
     source->document()->setModified(false);
     title();
 }
+static QByteArray encodePath(const QString &name) {
+#ifdef Q_OS_WIN
+    return name.toUtf8();
+#else
+    return QFile::encodeName(name);
+#endif
+}
+
 void Editor::openPath(const QString &name) {
     if (!allowReplace())
         return;
-    char *reply = fastmark_open(doc.get(), QFile::encodeName(name).constData());
+    char *reply = fastmark_open(doc.get(), encodePath(name).constData());
     const auto result = QJsonDocument::fromJson(QByteArray(reply)).object();
     fastmark_string_free(reply);
     if (result.contains("error")) {
@@ -261,7 +269,7 @@ bool Editor::save(bool choose) {
     }
     const auto bytes = source->markdownText().toUtf8();
     if (char *error =
-            fastmark_save(doc.get(), QFile::encodeName(name).constData(), bytes.constData(), bytes.size())) {
+            fastmark_save(doc.get(), encodePath(name).constData(), bytes.constData(), bytes.size())) {
         const auto msg = QString::fromUtf8(error);
         fastmark_string_free(error);
         QMessageBox::warning(this, tr("Save Failed"), msg);
@@ -308,8 +316,13 @@ extern "C" int fastmark_kde_run(char *program, const char *file, bool software) 
     QApplication::setWindowIcon(QIcon::fromTheme("fastmark", QIcon(":/fastmark/fastmark.svg")));
     QPointer<Editor> window = new Editor;
     window->show();
-    if (file)
+    if (file) {
+#ifdef Q_OS_WIN
+        window->openPath(QString::fromUtf8(file));
+#else
         window->openPath(QFile::decodeName(file));
+#endif
+    }
     const auto result = app.exec();
     delete window.data();
     return result;

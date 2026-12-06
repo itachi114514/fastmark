@@ -1,0 +1,22 @@
+name: Windows
+on: [push, pull_request]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          pacboy: >-
+            rust:p gcc:p cmake:p ninja:p qt6-tools:p qt6-svg:p
+            qt6-translations:p kxmlgui:p syntax-highlighting:p jkqtplotter:p
+      - run: cargo build --release --locked
+      - run: ./target/release/fastmark.exe --version
+      - run: LANGUAGE=en cargo test --release --locked -- --include-ignored
+      - run: LANGUAGE=zh_CN cargo test --release --locked edit_scroll_and_preview -- --ignored

@@ -154,7 +154,7 @@ bool useMathFonts(JKQTMathText &math) {
     static const bool available = [] {
         for (const auto face : {"Regular", "Italic", "Bold", "BoldItalic", "Display", "CalligraphicRegular",
                                 "CalligraphicBold", "Script", "FrakturRegular", "FrakturBold", "Variants"}) {
-            if (QFontDatabase::addApplicationFont(QStringLiteral(":/fastmark/math/%1.woff2").arg(face)) < 0)
+            if (QFontDatabase::addApplicationFont(QStringLiteral(":/fastmark/math/%1.ttf").arg(face)) < 0)
                 return false;
         }
         return true;

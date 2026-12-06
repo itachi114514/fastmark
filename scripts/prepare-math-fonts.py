@@ -55,6 +55,7 @@ def make_face(source, destination, family, style, upright=None, codepoints=None)
         font["OS/2"].fsSelection = (int(italic) | (int(bold) << 5)
                                      | (int(not bold and not italic) << 6))
         font["OS/2"].usWeightClass = 700 if bold else 400
+        font.flavor = None  # Use TrueType outlines directly on native font backends.
         font.save(destination)
 
 
@@ -65,18 +66,18 @@ if __name__ == "__main__":
     dest = Path(__file__).resolve().parents[1] / "assets/math"
     for original, style in [("Main-Regular", "Regular"), ("Math-Italic", "Italic"),
                             ("Main-Bold", "Bold"), ("Math-BoldItalic", "Bold Italic")]:
-        make_face(source / f"KaTeX_{original}.woff2", dest / f"{style.replace(' ', '')}.woff2",
+        make_face(source / f"KaTeX_{original}.woff2", dest / f"{style.replace(' ', '')}.ttf",
                   "Fastmark Math", style,
                   source / f"KaTeX_Main-{'Bold' if 'Bold' in style else 'Regular'}.woff2"
                   if "Italic" in style else None)
-    make_face(source / "KaTeX_Size2-Regular.woff2", dest / "Display.woff2", "Fastmark Display", "Regular")
+    make_face(source / "KaTeX_Size2-Regular.woff2", dest / "Display.ttf", "Fastmark Display", "Regular")
     for style in ["Regular", "Bold"]:
-        make_face(source / f"KaTeX_Caligraphic-{style}.woff2", dest / f"Calligraphic{style}.woff2",
+        make_face(source / f"KaTeX_Caligraphic-{style}.woff2", dest / f"Calligraphic{style}.ttf",
                   "Fastmark Calligraphic", style)
-        make_face(source / f"KaTeX_Fraktur-{style}.woff2", dest / f"Fraktur{style}.woff2",
+        make_face(source / f"KaTeX_Fraktur-{style}.woff2", dest / f"Fraktur{style}.ttf",
                   "Fastmark Fraktur", style)
-    make_face(source / "KaTeX_Script-Regular.woff2", dest / "Script.woff2", "Fastmark Script", "Regular")
+    make_face(source / "KaTeX_Script-Regular.woff2", dest / "Script.ttf", "Fastmark Script", "Regular")
     # Keep the AMS forms of the empty set, complement and negated existential quantifier.
-    make_face(source / "KaTeX_AMS-Regular.woff2", dest / "Variants.woff2",
+    make_face(source / "KaTeX_AMS-Regular.woff2", dest / "Variants.ttf",
               "Fastmark Variants", "Regular", codepoints=[0x2201, 0x2204, 0x2205])
     copyfile(source / "OFL.txt", dest / "OFL.txt")

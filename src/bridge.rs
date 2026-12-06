@@ -4,8 +4,7 @@ use crate::{
     markdown::{self, Rendered},
 };
 use std::{
-    ffi::{CStr, CString, OsStr, c_char},
-    os::unix::ffi::OsStrExt,
+    ffi::{CStr, CString, c_char},
     path::Path,
     slice,
 };
@@ -14,7 +13,17 @@ fn owned(text: String) -> *mut c_char {
     CString::new(text).unwrap().into_raw()
 }
 unsafe fn path<'a>(p: *const c_char) -> &'a Path {
-    Path::new(OsStr::from_bytes(unsafe { CStr::from_ptr(p) }.to_bytes()))
+    let name = unsafe { CStr::from_ptr(p) };
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        Path::new(std::ffi::OsStr::from_bytes(name.to_bytes()))
+    }
+    #[cfg(windows)]
+    {
+        // The Qt frontend explicitly encodes Windows paths as UTF-8.
+        Path::new(name.to_str().unwrap())
+    }
 }
 unsafe fn utf8<'a>(p: *const c_char, len: usize) -> &'a str {
     // QByteArray inputs here are built with QString::toUtf8().

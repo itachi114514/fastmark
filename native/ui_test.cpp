@@ -334,7 +334,7 @@ extern "C" int fastmark_kde_test(bool software, const char *longExample) {
         checkPreviewReactivation();
         checkFormulaLayouts();
         checkStretchyDelimiters();
-        checkFormulaExamples(QFileInfo(QFile::decodeName(longExample)).dir().filePath("公式排版对照.md"));
+        checkFormulaExamples(QFileInfo(QString::fromUtf8(longExample)).dir().filePath("公式排版对照.md"));
         checkQuotesAndTasks();
         QTemporaryDir dir;
         require(dir.isValid(), "temporary directory");
@@ -477,7 +477,7 @@ extern "C" int fastmark_kde_test(bool software, const char *longExample) {
         });
         window.setMode(1);
         window.source->insertPlainText("draft ");
-        auto example = QUrl::fromLocalFile(QFile::decodeName(longExample));
+        auto example = QUrl::fromLocalFile(QString::fromUtf8(longExample));
         require(dropFiles(window.source->viewport(), {example}), "file drop on editor rejected");
         bool localizedSaveButton = false;
         QTimer::singleShot(0, [&] {
