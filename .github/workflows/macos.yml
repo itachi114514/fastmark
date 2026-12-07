@@ -1,0 +1,38 @@
+name: macOS
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '.github/workflows/macos.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
+      - 'build.rs'
+      - 'src/**'
+      - 'native/**'
+      - 'assets/**'
+      - 'docs/examples/**'
+      - '!src/document/windows.rs'
+      - 'Makefile'
+      - 'packaging/macos/**'
+      - 'scripts/build-macos-deps.sh'
+      - 'scripts/package-macos.sh'
+      - 'scripts/install-macos.sh'
+      - 'LICENSE'
+  pull_request:
+    paths: *inputs
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: brew install cmake ninja qtbase qtsvg qttools qttranslations extra-cmake-modules gettext xz
+      - name: Build, verify and install the app bundle
+        run: make install APP_DIR="$RUNNER_TEMP/Applications"
+      - name: Run unit and offscreen UI tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: make test TEST_ARGS='-- --include-ignored'

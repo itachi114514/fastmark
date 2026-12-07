@@ -1,0 +1,50 @@
+name: Linux
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '.github/workflows/linux.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
+      - 'build.rs'
+      - 'src/**'
+      - 'native/**'
+      - 'assets/**'
+      - 'docs/examples/**'
+      - '!src/document/windows.rs'
+      - '!native/mac_titlebar.*'
+      - 'packaging/arch/**'
+      - 'packaging/fastmark.desktop'
+      - 'scripts/package-arch.sh'
+      - 'scripts/collect-licenses.py'
+      - 'LICENSE'
+  pull_request:
+    paths: *inputs
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Install build and test dependencies
+        run: >-
+          pacman -Syu --noconfirm --needed base-devel git rust cmake python
+          qt6-tools qt6-svg qt6-translations kxmlgui syntax-highlighting jkqtplotter
+          desktop-file-utils glibc-locales ttf-dejavu noto-fonts-cjk
+      - uses: actions/checkout@v4
+      - name: Build and check the Arch package
+        run: |
+          useradd --create-home builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- bash scripts/package-arch.sh
+      - name: Run English and Chinese UI regression tests
+        shell: runuser -u builder -- bash -e {0}
+        run: |
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/dist/arch/src/target"
+          cd dist/arch/src/fastmark-*/
+          LC_ALL=en_US.UTF-8 LANGUAGE=en cargo test --release --frozen edit_scroll_and_preview -- --ignored
+          LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN cargo test --release --frozen edit_scroll_and_preview -- --ignored

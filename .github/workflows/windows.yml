@@ -1,5 +1,21 @@
 name: Windows
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '.github/workflows/windows.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
+      - 'build.rs'
+      - 'src/**'
+      - 'native/**'
+      - 'assets/**'
+      - 'docs/examples/**'
+      - '!native/mac_titlebar.*'
+  pull_request:
+    paths: *inputs
 
 jobs:
   build-and-test:
