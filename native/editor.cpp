@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "language.h"
 #include "preview.h"
+#include "settings.h"
 #ifdef Q_OS_MACOS
 #include "mac_titlebar.h"
 #endif
@@ -58,15 +59,14 @@ QString SourceEdit::markdownText() const {
     return document()->toRawText().replace(QChar::ParagraphSeparator, u'\n');
 }
 
-static void addViewControls(Editor *window, QActionGroup *modes, QAction *open, QAction *save) {
+static KToolBar *addViewControls(Editor *window, QActionGroup *modes, QAction *open, QAction *save) {
 #ifdef Q_OS_MACOS
     if (QGuiApplication::platformName() == "cocoa" && window->menuBar()->isNativeMenuBar()
         && installMacViewSelector(window, modes))
-        return;
+        return nullptr;
 #endif
     auto *toolbar = new KToolBar(window, true, false);
     toolbar->setObjectName("mainToolBar");
-    toolbar->setWindowTitle(Editor::tr("Toolbar"));
     toolbar->setMovable(false);
     toolbar->setIconSize(QSize(16, 16));
     toolbar->setToolButtonStyle(Qt::ToolButtonTextOnly);
@@ -81,15 +81,15 @@ static void addViewControls(Editor *window, QActionGroup *modes, QAction *open, 
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     toolbar->addWidget(spacer);
     toolbar->addActions(modes->actions());
+    return toolbar;
 }
 
-Editor::Editor() {
+Editor::Editor(Translations &translations) {
     setAcceptDrops(true);
     resize(1100, 730);
     auto *splitter = new QSplitter(this);
     source = new SourceEdit;
     source->setObjectName("source");
-    source->setAccessibleName(tr("Source"));
     source->setFrameShape(QFrame::NoFrame);
     auto font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     font.setPointSizeF(qMax(font.pointSizeF(), fontInfo().pointSizeF()));
@@ -99,7 +99,6 @@ Editor::Editor() {
     highlight = new KSyntaxHighlighting::SyntaxHighlighter(source->document());
     highlight->setDefinition(syntax.definitionForName("Markdown"));
     preview = new Preview([this] { return source->markdownText(); }, nullptr);
-    preview->setAccessibleName(tr("Preview"));
     splitter->addWidget(source);
     splitter->addWidget(preview);
     splitter->setChildrenCollapsible(false);
@@ -108,16 +107,22 @@ Editor::Editor() {
     qApp->installEventFilter(this);
     colors();
 
-    auto fileMenu = menuBar()->addMenu(tr("&File"));
-    auto editMenu = menuBar()->addMenu(tr("&Edit"));
-    auto viewMenu = menuBar()->addMenu(tr("&View"));
-    auto add = [this](QMenu *menu, const QString &name, const QString &icon, QKeySequence shortcut, auto fn) {
-        auto action = menu->addAction(QIcon::fromTheme(icon), name);
+    auto addMenu = [this](const char *label) {
+        auto *menu = menuBar()->addMenu(tr(label));
+        actionLabels.append({menu->menuAction(), label});
+        return menu;
+    };
+    auto *fileMenu = addMenu(QT_TR_NOOP("&File"));
+    auto *editMenu = addMenu(QT_TR_NOOP("&Edit"));
+    auto *viewMenu = addMenu(QT_TR_NOOP("&View"));
+    auto add = [this](QMenu *menu, const char *label, const QString &icon, QKeySequence shortcut, auto fn) {
+        auto action = menu->addAction(QIcon::fromTheme(icon), tr(label));
+        actionLabels.append({action, label});
         action->setShortcut(shortcut);
         connect(action, &QAction::triggered, this, fn);
         return action;
     };
-    add(fileMenu, tr("New"), "document-new", QKeySequence::New, [this] {
+    add(fileMenu, QT_TR_NOOP("New"), "document-new", QKeySequence::New, [this] {
         if (allowReplace()) {
             doc.reset(fastmark_document_new());
             install({}, {});
@@ -125,25 +130,43 @@ Editor::Editor() {
                 setMode(1);
         }
     });
-    auto openAction = add(fileMenu, tr("Open…"), "document-open", QKeySequence::Open, [this] {
+    auto openAction = add(fileMenu, QT_TR_NOOP("Open…"), "document-open", QKeySequence::Open, [this] {
         const auto name = QFileDialog::getOpenFileName(
             this, tr("Open Markdown File"), path, tr("Markdown (*.md *.markdown *.mkd *.mdown);;All Files (*)"));
         if (!name.isEmpty())
             openPath(name);
     });
-    auto saveAction = add(fileMenu, tr("Save"), "document-save", QKeySequence::Save, [this] { save(); });
-    add(fileMenu, tr("Save As…"), "document-save-as", QKeySequence::SaveAs, [this] { save(true); });
+    auto saveAction = add(fileMenu, QT_TR_NOOP("Save"), "document-save", QKeySequence::Save, [this] { save(); });
+    add(fileMenu, QT_TR_NOOP("Save As…"), "document-save-as", QKeySequence::SaveAs, [this] { save(true); });
     fileMenu->addSeparator();
-    add(fileMenu, tr("Close"), "window-close", QKeySequence::Close, [this] { close(); });
-    auto undo = add(editMenu, tr("Undo"), "edit-undo", QKeySequence::Undo, [this] { source->undo(); });
-    auto redo = add(editMenu, tr("Redo"), "edit-redo", QKeySequence::Redo, [this] { source->redo(); });
+    add(fileMenu, QT_TR_NOOP("Close"), "window-close", QKeySequence::Close, [this] { close(); });
+    auto undo = add(editMenu, QT_TR_NOOP("Undo"), "edit-undo", QKeySequence::Undo, [this] { source->undo(); });
+    auto redo = add(editMenu, QT_TR_NOOP("Redo"), "edit-redo", QKeySequence::Redo, [this] { source->redo(); });
     undo->setEnabled(false);
     redo->setEnabled(false);
     connect(source, &QPlainTextEdit::undoAvailable, undo, &QAction::setEnabled);
     connect(source, &QPlainTextEdit::redoAvailable, redo, &QAction::setEnabled);
 
+    auto *settings = new QAction(QIcon::fromTheme("configure"), QString(), this);
+    settings->setObjectName("settings");
+    settings->setShortcut(QKeySequence::Preferences);
+    if (QGuiApplication::platformName() == "cocoa" && menuBar()->isNativeMenuBar()) {
+        // Cocoa moves this action into the application menu.
+        actionLabels.append({settings, QT_TR_NOOP("Settings…")});
+        settings->setMenuRole(QAction::PreferencesRole);
+        fileMenu->addAction(settings);
+    } else {
+        auto *settingsMenu = addMenu(QT_TR_NOOP("&Settings"));
+        actionLabels.append({settings, QT_TR_NOOP("Configure Fastmark…")});
+        settingsMenu->addAction(settings);
+    }
+    connect(settings, &QAction::triggered, this, [this, &translations] {
+        if (editSettings(this))
+            translations.apply();
+    });
+
     modeActions = new QActionGroup(this);
-    const QStringList names{tr("Editor"), tr("Split View"), tr("Preview")};
+    const QList<const char *> names{QT_TR_NOOP("Editor"), QT_TR_NOOP("Split View"), QT_TR_NOOP("Preview")};
     const QStringList icons{"document-edit", "view-split-left-right", "document-preview"};
     for (int i = 0; i < names.size(); ++i) {
         auto action = add(viewMenu, names[i], icons[i], QKeySequence(QString("Ctrl+%1").arg(i + 1)),
@@ -153,9 +176,11 @@ Editor::Editor() {
         modeActions->addAction(action);
         action->setChecked(i == currentMode);
     }
-    addViewControls(this, modeActions, openAction, saveAction);
+    toolbar = addViewControls(this, modeActions, openAction, saveAction);
     viewMenu->addSeparator();
-    auto tracking = viewMenu->addAction(tr("Synchronize Scrolling"));
+    auto *tracking = new QAction(viewMenu);
+    viewMenu->addAction(tracking);
+    actionLabels.append({tracking, QT_TR_NOOP("Synchronize Scrolling")});
     tracking->setObjectName("syncScroll");
     tracking->setCheckable(true);
     tracking->setChecked(true);
@@ -176,18 +201,29 @@ Editor::Editor() {
     position = new QLabel;
     position->setContentsMargins(8, 0, 8, 0);
     statusBar()->addPermanentWidget(position);
-    auto cursorChanged = [this] {
-        const auto cursor = source->textCursor();
-        position->setText(
-            tr("Line %1, Column %2").arg(cursor.blockNumber() + 1).arg(cursor.positionInBlock() + 1));
-    };
-    connect(source, &QPlainTextEdit::cursorPositionChanged, this, cursorChanged);
+    connect(source, &QPlainTextEdit::cursorPositionChanged, this, &Editor::updatePosition);
     connect(source, &QPlainTextEdit::textChanged, preview, &Preview::edited);
     connect(source->document(), &QTextDocument::modificationChanged, this, [this] { title(); });
-    cursorChanged();
     source->document()->setModified(false);
-    title();
+    retranslateUi();
     source->setFocus();
+}
+
+void Editor::updatePosition() {
+    const auto cursor = source->textCursor();
+    position->setText(tr("Line %1, Column %2").arg(cursor.blockNumber() + 1).arg(cursor.positionInBlock() + 1));
+}
+
+void Editor::retranslateUi() {
+    for (const auto &[action, label] : actionLabels)
+        action->setText(tr(label));
+    if (toolbar)
+        toolbar->setWindowTitle(tr("Toolbar"));
+    source->setAccessibleName(tr("Source"));
+    preview->setAccessibleName(tr("Preview"));
+    preview->viewport()->update();
+    updatePosition();
+    title();
 }
 
 void Editor::colors() {
@@ -232,6 +268,8 @@ bool Editor::eventFilter(QObject *watched, QEvent *event) {
 
 void Editor::changeEvent(QEvent *e) {
     KMainWindow::changeEvent(e);
+    if (e->type() == QEvent::LanguageChange)
+        retranslateUi();
     if (e->type() == QEvent::PaletteChange)
         colors();
 }
@@ -344,10 +382,10 @@ extern "C" int fastmark_kde_run(char *program, const char *file, bool software) 
     int argc = 1;
     char *argv[] = {program, nullptr};
     QApplication app(argc, argv);
-    installTranslations(app);
+    Translations translations;
     QGuiApplication::setApplicationDisplayName("Fastmark");
     QApplication::setWindowIcon(QIcon::fromTheme("fastmark", QIcon(":/fastmark/fastmark.svg")));
-    QPointer<Editor> window = new Editor;
+    QPointer<Editor> window = new Editor(translations);
     window->show();
     if (file) {
 #ifdef Q_OS_WIN

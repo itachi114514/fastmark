@@ -56,7 +56,7 @@ QT_QPA_PLATFORM=offscreen make test TEST_ARGS='edit_scroll_and_preview -- --igno
 
 ## Usage
 
-Fastmark uses your system’s preferred interface languages to select English or Simplified Chinese. It falls back to English. To override the language for one invocation, run `LANGUAGE=en fastmark` or `LANGUAGE=zh_CN fastmark`. The same setting applies to `--help`.
+The interface follows your system language preferences by default and falls back to English. Open **Settings → Configure Fastmark…** (**Fastmark → Settings…** on macOS). Under **General**, choose **Follow system**, **English**, or **简体中文**. Click **OK** to apply the language immediately. Fastmark remembers it for future launches, including `--help`. With **Follow system** selected, use `LANGUAGE=en fastmark` or `LANGUAGE=zh_CN fastmark` to override the language for one invocation.
 
 Run `fastmark` to start a blank document or `fastmark file.md` to open a file. You can also drag a local file into the window. Existing files open in full-page preview. Press `Ctrl+2` to edit in split view. To try the sample from the repository root, run `fastmark docs/examples/example.md`.
 

@@ -1,10 +1,14 @@
 #include "language.h"
+#include "settings.h"
 #include <QCoreApplication>
 #include <QLibraryInfo>
 #include <QLocale>
-#include <QTranslator>
+#include <atomic>
 
-extern "C" bool fastmark_uses_chinese() {
+static bool useChinese() {
+    const auto preference = savedInterfaceLanguage();
+    if (preference != "system")
+        return preference == "zh_CN";
     auto languages = QLocale::system().uiLanguages();
 #ifdef Q_OS_WIN
     // The Windows locale backend gets its preferences from the OS.
@@ -21,15 +25,33 @@ extern "C" bool fastmark_uses_chinese() {
     return false;
 }
 
-void installTranslations(QCoreApplication &app) {
-    if (!fastmark_uses_chinese())
-        return;
+static std::atomic_bool &activeChinese() {
+    static std::atomic_bool chinese{useChinese()};
+    return chinese;
+}
 
+extern "C" bool fastmark_uses_chinese() {
+    return activeChinese().load();
+}
+
+Translations::Translations() {
     Q_INIT_RESOURCE(translations);
-    auto *qt = new QTranslator(&app);
-    if (qt->load("qtbase_zh_CN", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
-        app.installTranslator(qt);
-    auto *fastmark = new QTranslator(&app);
-    if (fastmark->load(":/fastmark/fastmark_zh_CN.qm"))
-        app.installTranslator(fastmark);
+    apply();
+}
+
+void Translations::apply() {
+    const bool chinese = useChinese();
+    activeChinese().store(chinese);
+    if (chinese == installed)
+        return;
+    if (chinese) {
+        if (!qt.isEmpty() || qt.load("qtbase_zh_CN", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+            QCoreApplication::installTranslator(&qt);
+        if (!fastmark.isEmpty() || fastmark.load(":/fastmark/fastmark_zh_CN.qm"))
+            QCoreApplication::installTranslator(&fastmark);
+    } else {
+        QCoreApplication::removeTranslator(&fastmark);
+        QCoreApplication::removeTranslator(&qt);
+    }
+    installed = chinese;
 }

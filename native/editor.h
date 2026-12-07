@@ -5,7 +5,10 @@
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <memory>
+#include <utility>
 class QActionGroup;
+class KToolBar;
+class Translations;
 class Preview;
 class QLabel;
 namespace KSyntaxHighlighting {
@@ -23,7 +26,7 @@ class SourceEdit final : public QPlainTextEdit {
 class Editor final : public KMainWindow {
     Q_OBJECT
   public:
-    Editor();
+    explicit Editor(Translations &translations);
     void openPath(const QString &path);
     bool save(bool choose = false);
     void setMode(int mode);
@@ -36,6 +39,10 @@ class Editor final : public KMainWindow {
     bool eventFilter(QObject *, QEvent *) override;
 
   private:
+    void retranslateUi();
+    void updatePosition();
+    QList<std::pair<QAction *, const char *>> actionLabels;
+    KToolBar *toolbar = nullptr;
     QActionGroup *modeActions;
     int currentMode = 1;
     void install(const QString &name, const QString &text);

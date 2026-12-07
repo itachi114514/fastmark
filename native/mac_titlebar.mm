@@ -32,19 +32,28 @@ bool installMacViewSelector(QWidget *window, QActionGroup *modes) {
     segments.action = @selector(selectMode:);
     const auto actions = modes->actions();
     segments.segmentCount = actions.size();
+    auto *container = [NSView new];
+    auto resize = [segments, container] {
+        [segments sizeToFit];
+        const NSSize size = segments.frame.size;
+        [container setFrameSize:NSMakeSize(size.width + 12, size.height + 6)];
+    };
     for (qsizetype i = 0; i < actions.size(); ++i) {
         QAction *action = actions.at(i);
         [segments setLabel:action->text().toNSString() forSegment:i];
         if (action->isChecked())
             segments.selectedSegment = i;
-        QObject::connect(action, &QAction::toggled, action, [segments, i](bool checked) {
-            if (checked)
+        QObject::connect(action, &QAction::changed, action, [segments, action, i, resize] {
+            NSString *label = action->text().toNSString();
+            if (![[segments labelForSegment:i] isEqualToString:label]) {
+                [segments setLabel:label forSegment:i];
+                resize();
+            }
+            if (action->isChecked())
                 segments.selectedSegment = i;
         });
     }
-    [segments sizeToFit];
-    const NSSize size = segments.frame.size;
-    auto *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width + 12, size.height + 6)];
+    resize();
     [segments setFrameOrigin:NSMakePoint(0, 3)];
     segments.autoresizingMask = NSViewMinYMargin | NSViewMaxYMargin;
     [container addSubview:segments];

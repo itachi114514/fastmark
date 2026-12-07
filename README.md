@@ -56,7 +56,7 @@ QT_QPA_PLATFORM=offscreen make test TEST_ARGS='edit_scroll_and_preview -- --igno
 
 ## 使用
 
-Fastmark 按系统界面语言偏好使用简体中文或英语，其他语言默认使用英语。可用 `LANGUAGE=en fastmark` 或 `LANGUAGE=zh_CN fastmark` 临时切换，`--help` 也遵循同一设置。
+界面语言默认跟随系统，系统语言不受支持时使用英语。打开“设置 → 配置 Fastmark…”（macOS 上为“Fastmark → 设置…”），在“常规”中选择“跟随系统”、English 或简体中文。确认后立即生效，下次启动和 `--help` 也会使用所选语言。在“跟随系统”模式下，可用 `LANGUAGE=en fastmark` 或 `LANGUAGE=zh_CN fastmark` 临时切换。
 
 运行 `fastmark` 新建空白文档，或用 `fastmark 文件.md` 打开已有文件。也可以直接将本地文件拖入窗口。打开已有文件时默认显示整页预览，按 `Ctrl+2` 可切换到双栏编辑。在源码目录运行 `fastmark docs/examples/示例.md` 即可试用示例。
 

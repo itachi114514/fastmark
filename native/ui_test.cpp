@@ -1,18 +1,24 @@
 // This archive member is referenced only by Rust's GUI integration test.
 #include "editor.h"
 #include "language.h"
+#include "settings.h"
 #include "formula.h"
 #include <jkqtmathtext/jkqtmathtext.h>
 #include "preview.h"
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDebug>
+#include <QDialogButtonBox>
+#include <QSettings>
+#include <QPushButton>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QMenuBar>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QScreen>
@@ -316,15 +322,80 @@ static bool dropFiles(QWidget *target, const QList<QUrl> &urls) {
     QApplication::sendEvent(window->windowHandle(), &drop);
     return drop.isAccepted() && drop.dropAction() == Qt::CopyAction;
 }
+static void checkLanguageSettings(Editor &window, bool systemChinese) {
+    const auto draft = window.source->markdownText();
+    const auto cursor = window.source->textCursor();
+    auto *mode = window.findChild<QAction *>("mode1");
+    auto *settings = window.findChild<QAction *>("settings");
+    require(settings && mode, "settings and split view actions");
+    const bool nativeMac = QGuiApplication::platformName() == "cocoa" && window.menuBar()->isNativeMenuBar();
+    auto checkMenu = [&](bool chinese) {
+        const auto title = chinese ? "设置(&S)" : "&Settings";
+        QMenu *menu = nullptr;
+        for (auto *entry : window.menuBar()->actions()) {
+            if (entry->text() == title)
+                menu = entry->menu();
+        }
+        if (nativeMac) {
+            require(!menu && settings->menuRole() == QAction::PreferencesRole, "macOS application settings menu");
+            require(settings->text() == (chinese ? "设置…" : "Settings…"), "macOS settings action label");
+        } else {
+            require(menu && menu->actions().contains(settings), "top-level Settings menu");
+            require(settings->text() == (chinese ? "配置 Fastmark…" : "Configure Fastmark…"), "configure action label");
+        }
+    };
+    auto select = [&](const QString &before, const QString &after, bool accept) {
+        bool found = false;
+        QTimer::singleShot(0, &window, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog)
+                return;
+            auto *combo = dialog->findChild<QComboBox *>();
+            auto *buttons = dialog->findChild<QDialogButtonBox *>();
+            found = combo && buttons && combo->currentData() == before && combo->findData(after) >= 0
+                    && dialog->windowTitle() == (fastmark_uses_chinese() ? "设置" : "Settings");
+            if (!found) {
+                dialog->reject();
+                return;
+            }
+            combo->setCurrentIndex(combo->findData(after));
+            buttons->button(accept ? QDialogButtonBox::Ok : QDialogButtonBox::Cancel)->click();
+        });
+        settings->trigger();
+        tick(10);
+        require(found, "localized settings dialog and saved selection");
+        require(savedInterfaceLanguage() == (accept ? after : before), "persisted interface language");
+    };
+    select("system", "zh_CN", true);
+    require(fastmark_uses_chinese() && mode->text() == "双栏", "switch to Chinese");
+    select("zh_CN", "en", false);
+    require(fastmark_uses_chinese(), "cancel language change");
+    checkMenu(true);
+    select("zh_CN", "en", true);
+    require(!fastmark_uses_chinese() && mode->text() == "Split View", "switch to English");
+    checkMenu(false);
+    select("en", "system", true);
+    require(fastmark_uses_chinese() == systemChinese, "restore system language");
+    require(window.source->markdownText() == draft && window.source->textCursor() == cursor &&
+                window.source->document()->isModified() && mode->isChecked(),
+            "settings changed the draft or view");
+}
+
 extern "C" int fastmark_kde_test(bool software, const char *longExample) {
     prepareQt(software);
     char name[] = "fastmark-test";
     int argc = 1;
     char *argv[] = {name, nullptr};
     QApplication app(argc, argv);
-    installTranslations(app);
+    QTemporaryDir config;
+    if (!config.isValid())
+        return 1;
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, config.path());
+    Translations translations;
     app.setQuitOnLastWindowClosed(false);
-    Editor window;
+    Editor window(translations);
     window.show();
     tick(10);
     try {
@@ -492,6 +563,7 @@ extern "C" int fastmark_kde_test(bool software, const char *longExample) {
         require(localizedSaveButton, "localized standard save button");
         require(window.source->markdownText() == "draft # Third page" && window.isWindowModified(),
                 "cancelled drop replaced the draft");
+        checkLanguageSettings(window, zh);
         require(window.save(), "save draft");
         require(dropFiles(window.source->viewport(), {example}), "long document drop rejected");
         until([&] {
