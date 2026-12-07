@@ -7,7 +7,6 @@
 #include <memory>
 class QActionGroup;
 class Preview;
-class QSplitter;
 class QLabel;
 namespace KSyntaxHighlighting {
 class SyntaxHighlighter;
@@ -37,7 +36,6 @@ class Editor final : public KMainWindow {
     bool eventFilter(QObject *, QEvent *) override;
 
   private:
-    QSplitter *splitter;
     QActionGroup *modeActions;
     int currentMode = 1;
     void install(const QString &name, const QString &text);

@@ -341,8 +341,10 @@ extern "C" int fastmark_kde_test(bool software, const char *longExample) {
         bool localizedError = false;
         QTimer::singleShot(0, [&] {
             if (auto *prompt = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
-                localizedError = prompt->windowTitle() == (zh ? "无法打开文件" : "Cannot Open File") &&
-                    prompt->text().startsWith(zh ? "找不到文件或目录。" : "File or directory not found.");
+                localizedError = prompt->text().startsWith(zh ? "找不到文件或目录。" : "File or directory not found.");
+#ifndef Q_OS_MACOS // QMessageBox ignores window titles on macOS.
+                localizedError = localizedError && prompt->windowTitle() == (zh ? "无法打开文件" : "Cannot Open File");
+#endif
                 prompt->accept();
             }
         });
