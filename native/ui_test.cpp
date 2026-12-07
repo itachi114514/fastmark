@@ -336,12 +336,14 @@ static void checkLanguageSettings(Editor &window, bool systemChinese) {
             if (entry->text() == title)
                 menu = entry->menu();
         }
+        // Windows can assign a mnemonic such as "配置 &Fastmark…" to the menu action.
+        const QString label = settings->text().remove('&');
         if (nativeMac) {
             require(!menu && settings->menuRole() == QAction::PreferencesRole, "macOS application settings menu");
-            require(settings->text() == (chinese ? "设置…" : "Settings…"), "macOS settings action label");
+            require(label == (chinese ? "设置…" : "Settings…"), "macOS settings action label");
         } else {
             require(menu && menu->actions().contains(settings), "top-level Settings menu");
-            require(settings->text() == (chinese ? "配置 Fastmark…" : "Configure Fastmark…"), "configure action label");
+            require(label == (chinese ? "配置 Fastmark…" : "Configure Fastmark…"), "configure action label");
         }
     };
     auto select = [&](const QString &before, const QString &after, bool accept) {
