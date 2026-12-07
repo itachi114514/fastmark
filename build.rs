@@ -53,6 +53,7 @@ fn link_macos(libraries: &str) {
         println!("cargo:rustc-link-arg=-Wl,-rpath,{}", dir.display());
     }
     println!("cargo:rustc-link-lib=dylib=c++");
+    println!("cargo:rustc-link-lib=framework=AppKit");
 }
 
 fn link_linux(libraries: &str) {

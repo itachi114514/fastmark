@@ -26,7 +26,7 @@ yay -S fastmark
 安装 Xcode 命令行工具和 Homebrew 后，在仓库根目录运行：
 
 ```sh
-brew install cmake ninja rust qtbase qtsvg extra-cmake-modules gettext xz
+brew install cmake ninja rust qtbase qtsvg qttools qttranslations extra-cmake-modules gettext xz
 make
 make install
 open -a /Applications/Fastmark.app

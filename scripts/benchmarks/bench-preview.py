@@ -17,8 +17,8 @@ from bench_x11 import Screen as InputScreen
 
 class Screen(InputScreen):
     def preview(self):
-        # Default 1100x730 window at the origin, no window manager or scaling.
-        return display_image().crop((580, 85, 1040, 625)).convert("RGB")
+        # Start at the 1100px window's midpoint to catch the image in both split layouts.
+        return display_image().crop((550, 85, 1040, 625)).convert("RGB")
 
 
 def wait_frame(capture, proc, predicate, label):
