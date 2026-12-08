@@ -12,7 +12,9 @@ on:
       - 'src/**'
       - 'native/**'
       - 'assets/**'
-      - 'docs/examples/**'
+      - 'examples/**'
+      - 'plugins/**'
+      - '.gitattributes'
       - '!native/mac_titlebar.*'
   pull_request:
     paths: *inputs

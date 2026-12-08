@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.20)
+project(MarkdownTools LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+set(FASTMARK_SDK "${CMAKE_CURRENT_SOURCE_DIR}/../../../native" CACHE PATH "Directory containing fastmarkplugin.h")
+add_library(markdown-tools MODULE tools.cpp)
+target_include_directories(markdown-tools PRIVATE "${FASTMARK_SDK}")
+target_link_libraries(markdown-tools PRIVATE Qt6::Widgets)
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/plugin.json"
+    CONTENT "{\"api\":1,\"name\":\"Markdown Tools\",\"library\":\"$<TARGET_FILE_NAME:markdown-tools>\"}\n")
+install(TARGETS markdown-tools DESTINATION markdown-tools)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/plugin.json" DESTINATION markdown-tools)

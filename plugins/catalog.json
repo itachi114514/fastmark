@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "plugins": [
+    {
+      "id": "paper",
+      "name": "Paper",
+      "description": "Warm colors, a serif preview and a vertical split.",
+      "description_zh_CN": "暖色配色、衬线预览字体和上下分栏。",
+      "files": {
+        "plugin.json": "44e15ea0704f6a231318f82a3c2d95d8b45033a6e6709aa704de83f4e8e22194"
+      }
+    },
+    {
+      "id": "midnight",
+      "name": "Midnight",
+      "description": "Dark editor and preview with light blue links.",
+      "description_zh_CN": "深色编辑与预览界面，搭配浅蓝色链接。",
+      "files": {
+        "plugin.json": "c678bcb6c28a232cb37ebc900b0b51f6212cfe148d51a6255249304daaf4d9c8"
+      }
+    }
+  ]
+}

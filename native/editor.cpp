@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "language.h"
 #include "preview.h"
+#include "plugins.h"
 #include "settings.h"
 #ifdef Q_OS_MACOS
 #include "mac_titlebar.h"
@@ -84,7 +85,7 @@ static KToolBar *addViewControls(Editor *window, QActionGroup *modes, QAction *o
     return toolbar;
 }
 
-Editor::Editor(Translations &translations) {
+Editor::Editor(Translations &translations, bool noPlugins, const QString &pluginDirectory) {
     setAcceptDrops(true);
     resize(1100, 730);
     auto *splitter = new QSplitter(this);
@@ -161,8 +162,10 @@ Editor::Editor(Translations &translations) {
         settingsMenu->addAction(settings);
     }
     connect(settings, &QAction::triggered, this, [this, &translations] {
-        if (editSettings(this))
+        if (editSettings(this)) {
             translations.apply();
+            plugins->restoreTranslations();
+        }
     });
 
     modeActions = new QActionGroup(this);
@@ -207,6 +210,21 @@ Editor::Editor(Translations &translations) {
     source->document()->setModified(false);
     retranslateUi();
     source->setFocus();
+    auto *pluginMenu = addMenu(QT_TR_NOOP("&Plugins"));
+    auto *manage = add(pluginMenu, QT_TR_NOOP("Manage Plugins…"), "preferences-plugin", {},
+                       [this] { plugins->manage(); });
+    manage->setObjectName("managePlugins");
+    FastmarkContext context{this, source, pluginMenu, {},
+                            [this] { return path; },
+                            [this] { return source->markdownText(); },
+                            [this](const QString &name) { openPath(name); },
+                            [this] { return save(); },
+                            [this] { QTimer::singleShot(0, preview, &Preview::refreshPluginBlocks); }};
+    plugins = std::make_unique<Plugins>(*this, splitter, std::move(context), noPlugins, pluginDirectory);
+}
+
+Editor::~Editor() {
+    plugins.reset();
 }
 
 void Editor::updatePosition() {
@@ -377,7 +395,7 @@ void prepareQt(bool software) {
     QCoreApplication::setApplicationName("fastmark");
     QGuiApplication::setDesktopFileName("fastmark");
 }
-extern "C" int fastmark_kde_run(char *program, const char *file, bool software) {
+extern "C" int fastmark_kde_run(char *program, const char *file, bool software, bool noPlugins) {
     prepareQt(software);
     int argc = 1;
     char *argv[] = {program, nullptr};
@@ -385,7 +403,7 @@ extern "C" int fastmark_kde_run(char *program, const char *file, bool software) 
     Translations translations;
     QGuiApplication::setApplicationDisplayName("Fastmark");
     QApplication::setWindowIcon(QIcon::fromTheme("fastmark", QIcon(":/fastmark/fastmark.svg")));
-    QPointer<Editor> window = new Editor(translations);
+    QPointer<Editor> window = new Editor(translations, noPlugins);
     window->show();
     if (file) {
 #ifdef Q_OS_WIN

@@ -1,6 +1,7 @@
 // This archive member is referenced only by Rust's GUI integration test.
 #include "editor.h"
 #include "language.h"
+#include "plugincatalog.h"
 #include "settings.h"
 #include "formula.h"
 #include <jkqtmathtext/jkqtmathtext.h>
@@ -9,6 +10,13 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QClipboard>
+#include <QListWidget>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSplitter>
+#include <QStatusBar>
 #include <QDebug>
 #include <QDialogButtonBox>
 #include <QSettings>
@@ -61,12 +69,12 @@ struct PreviewProbe {
     }
     static double fraction(Preview *v) { return v->anchor().fraction; }
 };
-static void until(const std::function<bool()> &predicate) {
+static void until(const std::function<bool()> &predicate, const char *detail = "preview condition timed out") {
     QElapsedTimer timer;
     timer.start();
     while (!predicate() && timer.elapsed() < 20000)
         tick(5);
-    require(predicate(), "preview condition timed out");
+    require(predicate(), detail);
 }
 static void checkPreviewReactivation() {
     QString markdown = "# Original";
@@ -383,24 +391,243 @@ static void checkLanguageSettings(Editor &window, bool systemChinese) {
             "settings changed the draft or view");
 }
 
-extern "C" int fastmark_kde_test(bool software, const char *longExample) {
+static QAction *pluginAction(Editor &window, const QString &name) {
+    for (auto *menu : window.menuBar()->findChildren<QMenu *>()) {
+        for (auto *action : menu->actions()) {
+            if (action->objectName() == name)
+                return action;
+        }
+    }
+    return nullptr;
+}
+
+static void checkPlugins(Translations &translations, const QString &root, const QString &examples) {
+    QDir dir(root);
+    require(dir.mkpath("paper") && dir.mkpath("broken"), "create test plugin folders");
+    QFile paper(examples + "/../plugins/paper/plugin.json");
+    require(paper.open(QIODevice::ReadOnly), "read example theme");
+    auto theme = QJsonDocument::fromJson(paper.readAll()).object();
+    for (const auto &asset : {"fastmark_zh_CN.qm", "math/Script.ttf"}) {
+        QFile file(QString(":/fastmark/") + asset);
+        require(file.open(QIODevice::ReadOnly), "read translation and font fixtures");
+        writeFile(dir.filePath("paper/" + QFileInfo(file).fileName()), file.readAll());
+    }
+    theme["translation"] = "fastmark_zh_CN.qm";
+    theme["fonts"] = QJsonArray{"Script.ttf"};
+    theme["sourceFont"] = "Fastmark Script";
+    writeFile(dir.filePath("paper/plugin.json"), QJsonDocument(theme).toJson());
+    writeFile(dir.filePath("broken/plugin.json"), R"({"api":999,"name":"Incompatible"})");
+    Editor window(translations, false, root);
+    window.show();
+    const auto original = window.palette().base().color();
+    const auto originalLabel = window.findChild<QAction *>("mode1")->text();
+    auto *split = qobject_cast<QSplitter *>(window.centralWidget());
+    auto *manage = window.findChild<QAction *>("managePlugins");
+    require(manage && split, "plugin manager action");
+    auto select = [&](bool enabled, bool accept = true) {
+        bool found = false;
+        QTimer::singleShot(0, &window, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            auto *list = dialog ? dialog->findChild<QListWidget *>() : nullptr;
+            if (!dialog)
+                return;
+            if (list && list->count() == 3) {
+                found = true;
+                for (int i = 0; i < list->count(); ++i) {
+                    auto *item = list->item(i);
+                    if (item->data(Qt::UserRole) == "broken")
+                        found &= !item->flags().testFlag(Qt::ItemIsEnabled);
+                    else
+                        item->setCheckState(enabled ? Qt::Checked : Qt::Unchecked);
+                }
+            }
+            if (accept)
+                dialog->accept();
+            else
+                dialog->reject();
+        });
+        manage->trigger();
+        require(found, "plugin discovery and incompatible manifest");
+    };
+    window.source->insertPlainText(QStringLiteral("!! 你好"));
+    const auto originalText = window.source->markdownText();
+    const auto hasPreview = [&](const QString &text) {
+        auto *doc = PreviewProbe::block(window.preview, 0);
+        return PreviewProbe::current(window.preview) && doc && doc->toPlainText() == text;
+    };
+    until([&] { return hasPreview(originalText); }, "built-in rendering before or after enabling Markdown Tools");
+    select(true, false);
+    require(!pluginAction(window, "copyMarkdown") && split->orientation() == Qt::Horizontal, "cancel plugin changes");
+    select(true);
+    until([&] { return hasPreview(QStringLiteral("!  你好")); }, "native plugin callout rendering");
+    require(window.palette().base().color() == QColor("#fffaf0") && split->orientation() == Qt::Vertical,
+            "live theme and layout");
+    require(window.preview->font().family() == "serif" && window.source->font().family() == "Fastmark Script",
+            "preview and source fonts");
+    require(window.findChild<QAction *>("mode1")->text() == QStringLiteral("双栏"), "install language pack");
+    auto *copy = pluginAction(window, "copyMarkdown");
+    auto *paste = pluginAction(window, "pasteMarkdown");
+    require(copy && paste, "loaded native plugin actions");
+    if (QGuiApplication::platformName() == "offscreen") {
+        copy->trigger();
+        require(QApplication::clipboard()->mimeData()->data("text/markdown") == originalText.toUtf8(),
+                "export Markdown to another application");
+        paste->trigger();
+        require(window.source->markdownText() == originalText + originalText, "import Markdown at cursor");
+        window.source->undo();
+        require(window.source->markdownText() == originalText, "undo clipboard insertion");
+    }
+    {
+        Editor recovered(translations, true, root);
+        require(!pluginAction(recovered, "copyMarkdown") && recovered.palette().base().color() == original,
+                "recovery mode bypasses enabled plugins");
+        Editor restarted(translations, false, root);
+        require(pluginAction(restarted, "copyMarkdown") && restarted.palette().base().color() == QColor("#fffaf0"),
+                "restore enabled plugins on startup");
+    }
+    select(false);
+    until([&] { return hasPreview(originalText); }, "built-in rendering before or after enabling Markdown Tools");
+    require(!pluginAction(window, "copyMarkdown") && split->orientation() == Qt::Horizontal &&
+                window.findChild<QAction *>("mode1")->text() == originalLabel && window.palette().base().color() == original, "deactivate plugin contributions");
+    require(window.source->document()->isModified() && window.source->document()->isUndoAvailable() &&
+                window.source->markdownText() == originalText, "preserve draft and undo history");
+    select(true);
+    until([&] { return hasPreview(QStringLiteral("!  你好")); }, "native plugin callout rendering");
+    select(false);
+    require(QSettings().value("plugins/enabled").toStringList().isEmpty(), "persist disabled plugins");
+    QSettings().setValue("plugins/enabled", QStringList{"broken", "markdown-tools", "missing"});
+    {
+        Editor partial(translations, false, root);
+        require(pluginAction(partial, "copyMarkdown") && !partial.statusBar()->currentMessage().isEmpty(),
+                "a missing or incompatible startup plugin leaves working plugins available");
+    }
+    QSettings().remove("plugins/enabled");
+}
+
+static QStringList installFromTestCatalog(const QString &catalog, const QDir &root, const QString &name) {
+    QElapsedTimer deadline;
+    deadline.start();
+    QTimer driver;
+    driver.setInterval(10);
+    bool clicked = false;
+    QObject::connect(&driver, &QTimer::timeout, [&] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog || dialog->objectName() != "pluginCatalog")
+            return;
+        auto *list = dialog->findChild<QListWidget *>("catalogList");
+        auto *button = dialog->findChild<QPushButton *>("catalogInstall");
+        if (deadline.elapsed() > 4000 || (clicked && list->isEnabled())) {
+            dialog->reject();
+            return;
+        }
+        if (!clicked) {
+            const auto matches = list->findItems(name + "\n", Qt::MatchStartsWith);
+            if (!matches.empty()) {
+                list->setCurrentItem(matches.first());
+                clicked = button->isEnabled();
+                if (clicked)
+                    button->click();
+            }
+        }
+    });
+    driver.start();
+    const auto ids = browsePluginCatalog(nullptr, {root}, QUrl::fromLocalFile(catalog));
+    require(clicked && deadline.elapsed() < 4000, "catalog listing and installation completed");
+    return ids;
+}
+
+static void checkPluginInstallation(Translations &translations, const QString &examples, const QDir &packages) {
+    QTemporaryDir work;
+    require(work.isValid(), "plugin installation fixture");
+    const QDir root(work.filePath("installed"));
+    const QDir external(work.filePath("external"));
+    require(external.mkpath("sample/resources") && external.mkpath("invalid"), "drop source folders");
+    const auto manifest = external.filePath("sample/plugin.json");
+    writeFile(manifest, R"({"api":1,"name":"Sample"})");
+    writeFile(external.filePath("sample/resources/text"), "content");
+    Editor window(translations, false, root.path());
+    window.show();
+    tick(10);
+    bool copied = false;
+    QTimer::singleShot(0, &window, [&] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        auto *list = dialog->findChild<QListWidget *>();
+        if (list) {
+            copied = dropFiles(list->viewport(), {QUrl::fromLocalFile(external.filePath("sample")),
+                                                  QUrl::fromLocalFile(external.filePath("invalid"))}) &&
+                     list->count() == 1 && list->item(0)->checkState() == Qt::Unchecked;
+        }
+        dialog->reject();
+    });
+    window.findChild<QAction *>("managePlugins")->trigger();
+    require(copied && QFileInfo::exists(manifest) && root.exists("sample/resources/text") && !root.exists("invalid"),
+            "drop copies valid folders, keeps source and leaves installed plugins disabled");
+    writeFile(manifest, R"({"api":1,"name":"Replacement"})");
+    require(!installPluginFolder({root}, external.filePath("sample")).isEmpty(), "duplicate plugin rejected");
+    QFile saved(root.filePath("sample/plugin.json"));
+    require(saved.open(QIODevice::ReadOnly) && saved.readAll().contains("Sample"), "existing installation preserved");
+    require(installPluginFolder({root}, packages.filePath("markdown-tools")).isEmpty() &&
+                !pluginAction(window, "copyMarkdown"), "install compiled native plugin without activating it");
+    const auto catalog = QDir(examples).absoluteFilePath("../plugins/catalog.json");
+    require(installFromTestCatalog(catalog, root, "Paper") == QStringList{"paper"} && root.exists("paper/plugin.json"),
+            "install Paper from repository");
+    require(installFromTestCatalog(catalog, root, "Midnight") == QStringList{"midnight"} && root.exists("midnight/plugin.json"),
+            "install Midnight from repository");
+    const auto badCatalog = external.filePath("catalog.json");
+    writeFile(badCatalog, R"({"api":1,"plugins":[{"id":"invalid","name":"Invalid","files":{"plugin.json":")" +
+              QByteArray(64, '0') + R"("}}]})");
+    writeFile(external.filePath("invalid/plugin.json"), R"({"api":1,"name":"Invalid"})");
+    require(installFromTestCatalog(badCatalog, root, "Invalid").isEmpty() && !root.exists("invalid"),
+            "a failed catalog hash check leaves no partial installation");
+}
+
+#ifdef Q_OS_LINUX
+static void checkLinuxPluginFolders(Translations &translations, const QDir &data) {
+    const auto current = QStringLiteral("fastmark/plugins/layout");
+    const auto previous = QStringLiteral("Fastmark/fastmark/plugins/");
+    require(data.mkpath(current) && data.mkpath(previous + "layout") && data.mkpath(previous + "typeface"),
+            "create Linux plugin fixtures");
+    writeFile(data.filePath(current + "/plugin.json"), R"({"api":1,"name":"Layout","split":"vertical"})");
+    writeFile(data.filePath(previous + "layout/plugin.json"), R"({"api":1,"name":"Layout","split":"horizontal"})");
+    writeFile(data.filePath(previous + "typeface/plugin.json"), R"({"api":1,"name":"Typeface","previewFont":"serif"})");
+    QSettings().setValue("plugins/enabled", QStringList{"layout", "typeface"});
+    Editor window(translations);
+    auto *split = qobject_cast<QSplitter *>(window.centralWidget());
+    require(split && split->orientation() == Qt::Vertical, "prefer the flat XDG plugin path");
+    require(window.preview->font().family() == "serif", "load enabled plugins from the legacy path");
+    QSettings().remove("plugins/enabled");
+}
+#endif
+
+extern "C" int fastmark_kde_test(bool software, const char *longExample, const char *pluginPackages) {
     prepareQt(software);
     char name[] = "fastmark-test";
     int argc = 1;
     char *argv[] = {name, nullptr};
-    QApplication app(argc, argv);
     QTemporaryDir config;
     if (!config.isValid())
         return 1;
+#ifdef Q_OS_LINUX
+    const auto dataHome = config.filePath("share");
+    qputenv("XDG_DATA_HOME", QFile::encodeName(dataHome));
+#endif
+    QApplication app(argc, argv);
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config.path());
     QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, config.path());
     Translations translations;
     app.setQuitOnLastWindowClosed(false);
-    Editor window(translations);
-    window.show();
-    tick(10);
     try {
+#ifdef Q_OS_LINUX
+        checkLinuxPluginFolders(translations, QDir(dataHome));
+#endif
+        checkPluginInstallation(translations, QFileInfo(QString::fromUtf8(longExample)).path(), QDir(QString::fromUtf8(pluginPackages)));
+        checkPlugins(translations, QString::fromUtf8(pluginPackages), QFileInfo(QString::fromUtf8(longExample)).path());
+        Editor window(translations);
+        window.show();
+        tick(10);
         const bool zh = fastmark_uses_chinese();
         require(window.windowTitle().startsWith(zh ? "未命名" : "Untitled"), "localized window title");
         require(window.findChild<QAction *>("mode1")->text() == (zh ? "双栏" : "Split View"), "localized view action");

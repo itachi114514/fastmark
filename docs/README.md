@@ -10,8 +10,14 @@ Fastmark 支持各种复杂公式，如行内公式和独立公式，支持嵌�
 
 - **双栏同步滚动**。在源码区或预览区滚动，另一侧会跟随到对应段落。专注写作时可切换到单栏编辑，校对排版时可切换到整页预览。
 - **Markdown 排版**。支持 CommonMark、表格、任务列表、删除线、脚注和围栏代码块。图片路径相对于文档目录解析，HTTP(S) 链接由默认浏览器打开，原始 HTML 按文本显示。
-- **数学公式**。用 `$x^2$` 写行内公式，用 `$$…$$` 写独立公式。可用[公式排版对照](examples/公式排版对照.md)检查文档中常用的写法。
+- **数学公式**。用 `$x^2$` 写行内公式，用 `$$…$$` 写独立公式。可用[公式排版对照](../examples/公式排版对照.md)检查文档中常用的写法。
 - **文件保存**。以原子替换方式保存文档，保留 UTF-8 BOM、LF 或 CRLF 以及文末换行状态。保存前若发现文件已被其他程序修改，会提示另存。
+
+## 插件
+
+打开“插件 → 管理插件…”，拖入插件文件夹即可安装。也可以点击“官方插件…”，浏览并安装本仓库提供的插件，再回到管理窗口勾选并确认启用。可以先试用 [Paper 或 Midnight](../plugins/)。
+
+主题、字体、语言包和分栏方向可以用 JSON 配置。需要新语法、自定义面板或与第三方应用交换数据时，可以独立构建原生插件。插件默认关闭，示例独立于主程序分发。详见[插件开发与安装指南](plugins.md)。
 
 ## 在 Arch Linux 上安装
 
@@ -30,7 +36,7 @@ yay -S fastmark
 ```sh
 pacman -S --needed mingw-w64-ucrt-x86_64-{rust,gcc,cmake,ninja,qt6-tools,qt6-svg,qt6-translations,kxmlgui,syntax-highlighting,jkqtplotter}
 cargo build --release --locked
-./target/release/fastmark.exe "docs/examples/示例.md"
+./target/release/fastmark.exe "examples/示例.md"
 ```
 
 运行 `cargo test --release --locked -- --include-ignored` 可执行单元测试和编辑器图形回归测试。若要从资源管理器启动，运行 `install -m755 target/release/fastmark.exe /ucrt64/bin/fastmark.exe`，然后为该文件创建快捷方式。运行时使用同一套 UCRT64 环境中的 DLL 和 Qt 插件。
@@ -58,7 +64,7 @@ QT_QPA_PLATFORM=offscreen make test TEST_ARGS='edit_scroll_and_preview -- --igno
 
 界面语言默认跟随系统，系统语言不受支持时使用英语。打开“设置 → 配置 Fastmark…”（macOS 上为“Fastmark → 设置…”），在“常规”中选择“跟随系统”、English 或简体中文。确认后立即生效，下次启动和 `--help` 也会使用所选语言。在“跟随系统”模式下，可用 `LANGUAGE=en fastmark` 或 `LANGUAGE=zh_CN fastmark` 临时切换。
 
-运行 `fastmark` 新建空白文档，或用 `fastmark 文件.md` 打开已有文件。也可以直接将本地文件拖入窗口。打开已有文件时默认显示整页预览，按 `Ctrl+2` 可切换到双栏编辑。在源码目录运行 `fastmark docs/examples/示例.md` 即可试用示例。
+运行 `fastmark` 新建空白文档，或用 `fastmark 文件.md` 打开已有文件。也可以直接将本地文件拖入窗口。打开已有文件时默认显示整页预览，按 `Ctrl+2` 可切换到双栏编辑。在源码目录运行 `fastmark examples/示例.md` 即可试用示例。
 
 | 快捷键 | 操作 |
 | --- | --- |
@@ -70,12 +76,12 @@ QT_QPA_PLATFORM=offscreen make test TEST_ARGS='edit_scroll_and_preview -- --igno
 
 ## 在 Linux 上从源码构建与测试
 
-需要 Rust stable（1.89 或更新版本）、Cargo、CMake 3.20 或更新版本、C++20 编译器，以及 Qt 6.5 或更新版本（Widgets、Concurrent、LinguistTools，Arch 上由 `qt6-tools` 提供翻译工具，`qt6-translations` 提供标准控件译文）、KDE Frameworks 6（XmlGui、SyntaxHighlighting）和 JKQTMathText 6 的开发文件。在仓库根目录运行以下命令，Cargo 会调用 CMake 构建原生界面。
+需要 Rust stable（1.89 或更新版本）、Cargo、CMake 3.20 或更新版本、C++20 编译器，以及 Qt 6.5 或更新版本（Widgets、Concurrent、Network、LinguistTools，Arch 上由 `qt6-tools` 提供翻译工具，`qt6-translations` 提供标准控件译文）、KDE Frameworks 6（XmlGui、SyntaxHighlighting）和 JKQTMathText 6 的开发文件。在仓库根目录运行以下命令，Cargo 会调用 CMake 构建原生界面。
 
 ```sh
 cargo build --release --locked
 cargo test --release --locked
-./target/release/fastmark docs/examples/示例.md
+./target/release/fastmark examples/示例.md
 ```
 
 图形回归测试需要 Linux 图形会话，会打开测试窗口，检查公式排版、滚动、视图切换及文件保存。

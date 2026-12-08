@@ -10,8 +10,14 @@ Fastmark supports complex inline and display equations, including nested fractio
 
 - **Synchronized scrolling.** Scroll either pane to bring the corresponding paragraph into view in the other. Switch to the editor alone for writing or a full-window preview for proofreading.
 - **Markdown.** Fastmark supports CommonMark, tables, task lists, strikethrough, footnotes, and fenced code blocks. Image paths are relative to the document directory. HTTP(S) links open in the default browser. Raw HTML appears as text.
-- **Math.** Use `$x^2$` for inline math and `$$…$$` for display math. The [formula layout examples](examples/formula-layout.md) cover common notation.
+- **Math.** Use `$x^2$` for inline math and `$$…$$` for display math. The [formula layout examples](../examples/formula-layout.md) cover common notation.
 - **Saving.** Fastmark replaces files atomically and preserves the UTF-8 BOM, LF or CRLF line endings, and the presence or absence of a final newline. If another program changes the file on disk, Fastmark prompts you to save your edits under a different name.
+
+## Plugins
+
+Open **Plugins → Manage Plugins…** and drop an installable plugin folder onto the window, or choose **Official Plugins…**, select a plugin and click **Install**. Check it in the manager and confirm to enable it. The [official catalog](../plugins/) includes Paper and Midnight.
+
+A JSON manifest can supply colors, fonts, translations and split orientation. Independent native Qt plugins can add rendering syntax, panels and commands that exchange data with other apps. Plugins start disabled. See the [v1 SDK](../native/fastmarkplugin.h), [buildable native example](../examples/plugins/markdown-tools) and [plugin guide in Chinese](plugins.md).
 
 ## Install on Arch Linux
 
@@ -30,7 +36,7 @@ On 64-bit Windows, install [MSYS2](https://www.msys2.org/), open the **MSYS2 UCR
 ```sh
 pacman -S --needed mingw-w64-ucrt-x86_64-{rust,gcc,cmake,ninja,qt6-tools,qt6-svg,qt6-translations,kxmlgui,syntax-highlighting,jkqtplotter}
 cargo build --release --locked
-./target/release/fastmark.exe "docs/examples/example.md"
+./target/release/fastmark.exe "examples/example.md"
 ```
 
 Run `cargo test --release --locked -- --include-ignored` for the unit and graphical editor tests. To launch from Explorer, run `install -m755 target/release/fastmark.exe /ucrt64/bin/fastmark.exe` and create a shortcut to that executable. It uses the DLLs and Qt plugins from the same UCRT64 installation.
@@ -58,7 +64,7 @@ QT_QPA_PLATFORM=offscreen make test TEST_ARGS='edit_scroll_and_preview -- --igno
 
 The interface follows your system language preferences by default and falls back to English. Open **Settings → Configure Fastmark…** (**Fastmark → Settings…** on macOS). Under **General**, choose **Follow system**, **English**, or **简体中文**. Click **OK** to apply the language immediately. Fastmark remembers it for future launches, including `--help`. With **Follow system** selected, use `LANGUAGE=en fastmark` or `LANGUAGE=zh_CN fastmark` to override the language for one invocation.
 
-Run `fastmark` to start a blank document or `fastmark file.md` to open a file. You can also drag a local file into the window. Existing files open in full-page preview. Press `Ctrl+2` to edit in split view. To try the sample from the repository root, run `fastmark docs/examples/example.md`.
+Run `fastmark` to start a blank document or `fastmark file.md` to open a file. You can also drag a local file into the window. Existing files open in full-page preview. Press `Ctrl+2` to edit in split view. To try the sample from the repository root, run `fastmark examples/example.md`.
 
 | Shortcut | Action |
 | --- | --- |
@@ -70,12 +76,12 @@ Synchronized scrolling is on by default. Toggle it in the **View** menu.
 
 ## Build and test from source on Linux
 
-You need stable Rust 1.89 or later, Cargo, CMake 3.20 or later, a C++20 compiler, and development files for Qt 6.5 or later (Widgets, Concurrent, LinguistTools), KDE Frameworks 6 (XmlGui, SyntaxHighlighting), and JKQTMathText 6. On Arch, `qt6-tools` provides the translation tools and `qt6-translations` supplies translations for standard Qt widgets. From the repository root, run the following commands. Cargo invokes CMake to build the native interface.
+You need stable Rust 1.89 or later, Cargo, CMake 3.20 or later, a C++20 compiler, and development files for Qt 6.5 or later (Widgets, Concurrent, Network, LinguistTools), KDE Frameworks 6 (XmlGui, SyntaxHighlighting), and JKQTMathText 6. On Arch, `qt6-tools` provides the translation tools and `qt6-translations` supplies translations for standard Qt widgets. From the repository root, run the following commands. Cargo invokes CMake to build the native interface.
 
 ```sh
 cargo build --release --locked
 cargo test --release --locked
-./target/release/fastmark docs/examples/example.md
+./target/release/fastmark examples/example.md
 ```
 
 The graphical regression test requires a Linux display session. It opens a test window and checks formula layout, scrolling, view switching, and saving.

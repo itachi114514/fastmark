@@ -65,8 +65,15 @@ unsafe extern "C" fn fastmark_save(
     }
 }
 #[unsafe(no_mangle)]
-unsafe extern "C" fn fastmark_render(p: *const c_char, len: usize) -> *mut Rendered {
-    Box::into_raw(Box::new(markdown::render(unsafe { utf8(p, len) })))
+unsafe extern "C" fn fastmark_render(
+    p: *const c_char,
+    len: usize,
+    retain_source: bool,
+) -> *mut Rendered {
+    Box::into_raw(Box::new(markdown::render(
+        unsafe { utf8(p, len) },
+        retain_source,
+    )))
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn fastmark_render_free(p: *mut Rendered) {
@@ -79,7 +86,7 @@ extern "C" fn fastmark_shared_edges(
     prefix: &mut usize,
     suffix: &mut usize,
 ) {
-    (*prefix, *suffix) = markdown::shared_edges(&old.blocks, &new.blocks);
+    (*prefix, *suffix) = markdown::shared_edges(old, new);
 }
 #[unsafe(no_mangle)]
 extern "C" fn fastmark_block_count(doc: &Rendered) -> usize {
@@ -90,6 +97,15 @@ extern "C" fn fastmark_block(doc: &Rendered, i: usize, len: &mut usize) -> *cons
     let block = &doc.blocks[i];
     *len = block.len();
     block.as_ptr()
+}
+#[unsafe(no_mangle)]
+extern "C" fn fastmark_raw_block(doc: &Rendered, i: usize, len: &mut usize) -> *const u8 {
+    let Some(raw) = doc.raw_block(i) else {
+        *len = 0;
+        return std::ptr::null();
+    };
+    *len = raw.len();
+    raw.as_ptr()
 }
 #[unsafe(no_mangle)]
 extern "C" fn fastmark_note(doc: &Rendered, id: usize) -> usize {

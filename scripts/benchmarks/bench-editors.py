@@ -78,9 +78,9 @@ CASES = {
 WIDTHS = [2, 4, 1, 3, 2, 5]
 MARK = " ".join("█" * n for n in WIDTHS)
 FIXTURES = {
-    "short": (ROOT / "docs/examples/示例.md").read_text() * 4,
+    "short": (ROOT / "examples/示例.md").read_text() * 4,
     "math": "".join(f"第 {i} 段，积分 $\\int_0^{{{i}}} x^2\\,dx$。\n\n" for i in range(1, 1001)),
-    "long": (ROOT / "docs/examples/长文综合测试.md").read_text(),
+    "long": (ROOT / "examples/长文综合测试.md").read_text(),
 }
 FIELDS = {
     "open_ms": "启动 ms / Open (ms)",

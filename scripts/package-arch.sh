@@ -13,7 +13,7 @@ tar --sort=name --mtime="@${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}" \
     --owner=0 --group=0 --numeric-owner \
     --transform="s,^,fastmark-$version/," -cf - \
     Cargo.toml Cargo.lock rust-toolchain.toml build.rs Makefile LICENSE README.md \
-    src native assets docs packaging scripts | gzip -n > "$archive"
+    src native assets docs examples plugins packaging scripts | gzip -n > "$archive"
 checksum=$(sha256sum "$archive")
 checksum=${checksum%% *}
 sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$checksum/g" \

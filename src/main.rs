@@ -8,16 +8,22 @@ use std::{
     process::ExitCode,
 };
 unsafe extern "C" {
-    fn fastmark_kde_run(program: *mut c_char, file: *const c_char, software: bool) -> i32;
+    fn fastmark_kde_run(
+        program: *mut c_char,
+        file: *const c_char,
+        software: bool,
+        no_plugins: bool,
+    ) -> i32;
 }
 
 fn main() -> ExitCode {
     let mut path = None;
     let mut literal = false;
     let mut software = false;
+    let mut no_plugins = false;
     let usage = language::message(
-        "Usage: fastmark [--software-rendering] [--] [file.md]\n       fastmark --help | --version",
-        "用法: fastmark [--software-rendering] [--] [文件.md]\n       fastmark --help | --version",
+        "Usage: fastmark [--software-rendering] [--no-plugins] [--] [file.md]\n       fastmark --help | --version",
+        "用法: fastmark [--software-rendering] [--no-plugins] [--] [文件.md]\n       fastmark --help | --version",
     );
     for arg in std::env::args_os().skip(1) {
         if !literal && arg == "--" {
@@ -26,6 +32,10 @@ fn main() -> ExitCode {
         }
         if !literal && arg == "--software-rendering" {
             software = true;
+            continue;
+        }
+        if !literal && arg == "--no-plugins" {
+            no_plugins = true;
             continue;
         }
         if !literal && (arg == "-h" || arg == "--help") {
@@ -70,6 +80,7 @@ fn main() -> ExitCode {
             program.as_mut_ptr().cast(),
             path.as_ref().map_or(std::ptr::null(), |p| p.as_ptr()),
             software,
+            no_plugins,
         )
     };
     ExitCode::from(code as u8)

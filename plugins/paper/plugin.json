@@ -1,0 +1,15 @@
+{
+  "api": 1,
+  "name": "Paper",
+  "palette": {
+    "Base": "#fffaf0",
+    "AlternateBase": "#f6efdf",
+    "Text": "#312b23",
+    "Link": "#315c82",
+    "PlaceholderText": "#726456",
+    "Highlight": "#81542a",
+    "HighlightedText": "#ffffff"
+  },
+  "previewFont": "serif",
+  "split": "vertical"
+}

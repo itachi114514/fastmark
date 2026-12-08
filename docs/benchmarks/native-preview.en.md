@@ -19,7 +19,7 @@ This historical benchmark compares the WebEngine version at `9c23878` (now on `c
 | 66k lines | Process tree PSS | 1,123.6 MiB | 100.4 MiB | 91.1% |
 | 66k lines | Process count | 5 | 1 | 80.0% |
 
-Each value is the median of five fresh launches. The versions alternated launch order each round. The first document contains 1,001 formulas. The [long fixture](../examples/长文综合测试.md) contains 34,100 inline or display formulas in 2,003,245 bytes. Both inputs start with the same heading and local PNG marker. [Raw samples](native-preview.jsonl)
+Each value is the median of five fresh launches. The versions alternated launch order each round. The first document contains 1,001 formulas. The [long fixture](../../examples/长文综合测试.md) contains 34,100 inline or display formulas in 2,003,245 bytes. Both inputs start with the same heading and local PNG marker. [Raw samples](native-preview.jsonl)
 
 - **Startup** runs from process creation until the PNG marker first appears in the preview. It includes window creation, file loading, parsing, and the first visible render. The system file cache stays enabled.
 - **Editing** runs from typing a character at the end of the first heading in split view until a screenshot detects a changed preview pixel. Both versions use a 28 ms debounce timer.

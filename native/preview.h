@@ -10,6 +10,8 @@
 #include <optional>
 #include <vector>
 
+class FastmarkExtension;
+
 using Parsed = std::shared_ptr<Rendered>;
 
 class Preview final : public QAbstractScrollArea {
@@ -23,6 +25,8 @@ class Preview final : public QAbstractScrollArea {
     void setScrollSync(bool enabled);
     void readScroll();
     void updateColors();
+    void refreshPluginBlocks();
+    void setRenderers(const QList<FastmarkExtension *> &next);
 
   signals:
     void scrolledToLine(double line);
@@ -53,6 +57,9 @@ class Preview final : public QAbstractScrollArea {
     QFutureWatcher<Parsed> worker;
     QTimer debounce;
     Parsed shown;
+    QList<FastmarkExtension *> renderers;
+    bool refreshAfterParse = false;
+    std::unique_ptr<BlockDocument> buildBlock(int index, bool textOnly);
     quint64 revision = 1, parsing = 0, displayed = 0, nextKey = 0;
     bool active = true, busy = false, sync = true, reset = true, pendingRead = false;
     QString directory;

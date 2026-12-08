@@ -1,0 +1,2 @@
+# Catalog hashes are calculated over repository bytes, including in Windows checkouts.
+plugins/** text=auto eol=lf

@@ -1,4 +1,5 @@
 #include "preview.h"
+#include "fastmarkplugin.h"
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QClipboard>
@@ -14,6 +15,7 @@
 #include <QtConcurrentRun>
 #include <algorithm>
 #include <bit>
+#include <utility>
 
 namespace {
 constexpr int margin = 20;
@@ -66,9 +68,9 @@ void Preview::launch() {
         return;
     busy = true;
     parsing = revision;
-    worker.setFuture(QtConcurrent::run([text = source()] {
+    worker.setFuture(QtConcurrent::run([text = source(), retainSource = !renderers.empty()] {
         const auto utf8 = text.toUtf8();
-        return Parsed(fastmark_render(utf8.constData(), utf8.size()), fastmark_render_free);
+        return Parsed(fastmark_render(utf8.constData(), utf8.size(), retainSource), fastmark_render_free);
     }));
 }
 
@@ -105,6 +107,9 @@ void Preview::finish() {
     shown = next;
     displayed = parsing;
     reset = false;
+    // A visible block may have used the fallback while its raw source was being parsed.
+    if (std::exchange(refreshAfterParse, false))
+        invalidate();
     place(pos);
     if (pendingLine) {
         const double line = *pendingLine;
@@ -181,16 +186,54 @@ BlockDocument *Preview::layout(int index) {
     const auto key = entries[index].key;
     if (auto *doc = layouts.object(key))
         return doc;
-    size_t len;
-    const auto *bytes = fastmark_block(shown.get(), index, &len);
-    auto f = font();
-    f.setPointSizeF(qMax(12., f.pointSizeF()));
-    auto doc = layoutBlock({bytes, len}, {f, palette(), directory, columnWidth(), devicePixelRatioF()});
+    auto doc = buildBlock(index, false);
     updateHeight(index, qCeil(doc->size().height()) + spacing);
     auto *result = doc.release();
     layouts.insert(key, result);
     return result;
 }
+std::unique_ptr<BlockDocument> Preview::buildBlock(int index, bool textOnly) {
+    auto f = font();
+    f.setPointSizeF(qMax(12., f.pointSizeF()));
+    size_t len;
+    if (!renderers.isEmpty()) {
+        if (const auto *raw = fastmark_raw_block(shown.get(), index, &len)) {
+            const auto markdown = QString::fromUtf8(reinterpret_cast<const char *>(raw), len);
+            for (auto *renderer : renderers) {
+                if (!renderer->acceptsBlock(markdown))
+                    continue;
+                const FastmarkBlockContext context{f, palette(), directory, columnWidth(), devicePixelRatioF(), textOnly};
+                auto doc = std::make_unique<BlockDocument>();
+                doc->setUndoRedoEnabled(false);
+                doc->setDocumentMargin(0);
+                doc->setDefaultFont(f);
+                doc->setTextWidth(context.width);
+                QTextCursor out(doc.get());
+                renderer->renderBlock(markdown, out, context);
+                return doc;
+            }
+        }
+    }
+    const auto *bytes = fastmark_block(shown.get(), index, &len);
+    return layoutBlock({bytes, len}, {f, palette(), directory, columnWidth(), devicePixelRatioF(), textOnly});
+}
+
+void Preview::setRenderers(const QList<FastmarkExtension *> &next) {
+    if (renderers == next)
+        return;
+    const bool changeParse = renderers.isEmpty() != next.isEmpty();
+    renderers = next;
+    refreshPluginBlocks();
+    if (changeParse) {
+        refreshAfterParse = true;
+        edited();
+    }
+}
+void Preview::refreshPluginBlocks() {
+    mark = caret = {-1, 0};
+    invalidate();
+}
+
 void Preview::invalidate() {
     const auto pos = anchor();
     layouts.clear();
@@ -368,10 +411,7 @@ void Preview::copySelection() {
     QStringList parts;
     for (int i = a.first; i <= b.first; ++i) {
         if (i != a.first && i != b.first) {
-            size_t len;
-            auto *bytes = fastmark_block(shown.get(), i, &len);
-            parts << layoutBlock({bytes, len}, {font(), palette(), directory, columnWidth(), 1, true})
-                         ->toPlainText();
+            parts << buildBlock(i, true)->toPlainText();
             continue;
         }
         auto *doc = layout(i);

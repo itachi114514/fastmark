@@ -4,6 +4,14 @@
   <context>
     <name>Editor</name>
     <message>
+      <source>&amp;Plugins</source>
+      <translation>插件(&amp;P)</translation>
+    </message>
+    <message>
+      <source>Manage Plugins…</source>
+      <translation>管理插件…</translation>
+    </message>
+    <message>
       <source>&amp;Settings</source>
       <translation>设置(&amp;S)</translation>
     </message>
@@ -148,6 +156,157 @@
     <message>
       <source>Your preview will appear here</source>
       <translation>预览将在这里显示</translation>
+    </message>
+  </context>
+  <context>
+    <name>Plugins</name>
+    <message>
+      <source>Invalid plugin folder name.</source>
+      <translation>插件文件夹名称无效。</translation>
+    </message>
+    <message>
+      <source>Expected a v1 plugin manifest with a name.</source>
+      <translation>需要带有名称的第 1 版插件清单。</translation>
+    </message>
+    <message>
+      <source>Invalid field: %1</source>
+      <translation>字段无效：%1</translation>
+    </message>
+    <message>
+      <source>Expected a file in the plugin folder: %1</source>
+      <translation>插件文件夹中应包含文件 %1</translation>
+    </message>
+    <message>
+      <source>Invalid palette color: %1</source>
+      <translation>调色板颜色无效：%1</translation>
+    </message>
+    <message>
+      <source>Cannot load translation catalog.</source>
+      <translation>无法加载翻译文件。</translation>
+    </message>
+    <message>
+      <source>Cannot load font: %1</source>
+      <translation>无法加载字体：%1</translation>
+    </message>
+    <message>
+      <source>Incompatible native plugin.</source>
+      <translation>原生插件不兼容。</translation>
+    </message>
+    <message>
+      <source>Plugin activation failed.</source>
+      <translation>插件启用失败。</translation>
+    </message>
+    <message>
+      <source>Some plugins could not load. Open Manage Plugins for details.</source>
+      <translation>部分插件加载失败。请打开“管理插件”查看详情。</translation>
+    </message>
+    <message>
+      <source>Manage Plugins</source>
+      <translation>管理插件</translation>
+    </message>
+    <message>
+      <source>Recovery mode. Changes take effect on the next normal start.</source>
+      <translation>恢复模式。更改将在下次正常启动时生效。</translation>
+    </message>
+    <message>
+      <source>Drop plugin folders here to install them. Native plugins run with your permissions.</source>
+      <translation>将插件文件夹拖到这里即可安装。原生插件拥有与你相同的系统权限。</translation>
+    </message>
+    <message>
+      <source>Open Plugin Folder</source>
+      <translation>打开插件文件夹</translation>
+    </message>
+    <message>
+      <source>Refresh</source>
+      <translation>刷新</translation>
+    </message>
+    <message>
+      <source>Cannot open %1</source>
+      <translation>无法打开 %1</translation>
+    </message>
+    <message>
+      <source>%1 (installed)</source>
+      <translation>%1（已安装）</translation>
+    </message>
+    <message>
+      <source>Already installed: %1</source>
+      <translation>已存在同名插件目录：%1</translation>
+    </message>
+    <message>
+      <source>Another plugin installation is finishing. Try again.</source>
+      <translation>另一项插件安装正在完成，请重试。</translation>
+    </message>
+    <message>
+      <source>Cannot copy plugin entry: %1</source>
+      <translation>无法复制插件文件或目录：%1</translation>
+    </message>
+    <message>
+      <source>Cannot create %1</source>
+      <translation>无法创建 %1</translation>
+    </message>
+    <message>
+      <source>Cannot create a temporary plugin folder.</source>
+      <translation>无法创建插件临时目录。</translation>
+    </message>
+    <message>
+      <source>Cannot install %1</source>
+      <translation>无法安装 %1</translation>
+    </message>
+    <message>
+      <source>Choose the Fastmark checkout or its plugins folder</source>
+      <translation>选择 Fastmark 仓库或其中的 plugins 目录</translation>
+    </message>
+    <message>
+      <source>Could not store the downloaded file.</source>
+      <translation>无法保存下载的文件。</translation>
+    </message>
+    <message>
+      <source>Downloading %1</source>
+      <translation>正在下载 %1</translation>
+    </message>
+    <message>
+      <source>File verification failed: %1</source>
+      <translation>文件校验失败：%1</translation>
+    </message>
+    <message>
+      <source>Install</source>
+      <translation>安装</translation>
+    </message>
+    <message>
+      <source>Installed %1</source>
+      <translation>已安装 %1</translation>
+    </message>
+    <message>
+      <source>Invalid plugin catalog.</source>
+      <translation>插件目录索引无效。</translation>
+    </message>
+    <message>
+      <source>Loading plugin catalog…</source>
+      <translation>正在读取插件列表…</translation>
+    </message>
+    <message>
+      <source>Local Checkout…</source>
+      <translation>本地仓库…</translation>
+    </message>
+    <message>
+      <source>Missing plugin.json. Choose an installable plugin folder.</source>
+      <translation>缺少 plugin.json，请选择可安装的插件文件夹。</translation>
+    </message>
+    <message>
+      <source>No plugins in this catalog.</source>
+      <translation>此仓库尚未收录插件。</translation>
+    </message>
+    <message>
+      <source>Official Plugins</source>
+      <translation>官方插件</translation>
+    </message>
+    <message>
+      <source>Official Plugins…</source>
+      <translation>官方插件…</translation>
+    </message>
+    <message>
+      <source>The plugin folder contains the installation directory.</source>
+      <translation>拖入的文件夹包含安装目标目录。</translation>
     </message>
   </context>
 </TS>

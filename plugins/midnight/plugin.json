@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "name": "Midnight",
+  "palette": {
+    "Window": "#202633",
+    "WindowText": "#e3e8f1",
+    "Base": "#191f2a",
+    "AlternateBase": "#232c3b",
+    "Text": "#e3e8f1",
+    "Button": "#293345",
+    "ButtonText": "#e3e8f1",
+    "Link": "#85caff",
+    "PlaceholderText": "#a0acc0",
+    "Highlight": "#395579",
+    "HighlightedText": "#ffffff"
+  }
+}

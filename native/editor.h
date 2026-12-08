@@ -10,6 +10,7 @@ class QActionGroup;
 class KToolBar;
 class Translations;
 class Preview;
+class Plugins;
 class QLabel;
 namespace KSyntaxHighlighting {
 class SyntaxHighlighter;
@@ -26,7 +27,8 @@ class SourceEdit final : public QPlainTextEdit {
 class Editor final : public KMainWindow {
     Q_OBJECT
   public:
-    explicit Editor(Translations &translations);
+    explicit Editor(Translations &translations, bool noPlugins = false, const QString &pluginDirectory = {});
+    ~Editor() override;
     void openPath(const QString &path);
     bool save(bool choose = false);
     void setMode(int mode);
@@ -54,5 +56,6 @@ class Editor final : public KMainWindow {
     KSyntaxHighlighting::SyntaxHighlighter *highlight = nullptr;
     QLabel *position;
     QString path;
+    std::unique_ptr<Plugins> plugins;
     bool follow = true, applyingScroll = false;
 };
