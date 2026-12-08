@@ -330,6 +330,14 @@ static bool dropFiles(QWidget *target, const QList<QUrl> &urls) {
     QApplication::sendEvent(window->windowHandle(), &drop);
     return drop.isAccepted() && drop.dropAction() == Qt::CopyAction;
 }
+// KDE may insert a keyboard mnemonic into these translated action labels.
+static void requireActionText(QAction *action, const QString &expected) {
+    const auto raw = action->text();
+    if (QString(raw).remove('&') != expected)
+        throw std::runtime_error(QStringLiteral("Action %1: expected '%2', got '%3'")
+                                     .arg(action->objectName(), expected, raw).toStdString());
+}
+
 static void checkLanguageSettings(Editor &window, bool systemChinese) {
     const auto draft = window.source->markdownText();
     const auto cursor = window.source->textCursor();
@@ -344,14 +352,12 @@ static void checkLanguageSettings(Editor &window, bool systemChinese) {
             if (entry->text() == title)
                 menu = entry->menu();
         }
-        // Windows can assign a mnemonic such as "配置 &Fastmark…" to the menu action.
-        const QString label = settings->text().remove('&');
         if (nativeMac) {
             require(!menu && settings->menuRole() == QAction::PreferencesRole, "macOS application settings menu");
-            require(label == (chinese ? "设置…" : "Settings…"), "macOS settings action label");
+            requireActionText(settings, chinese ? "设置…" : "Settings…");
         } else {
             require(menu && menu->actions().contains(settings), "top-level Settings menu");
-            require(label == (chinese ? "配置 Fastmark…" : "Configure Fastmark…"), "configure action label");
+            requireActionText(settings, chinese ? "配置 Fastmark…" : "Configure Fastmark…");
         }
     };
     auto select = [&](const QString &before, const QString &after, bool accept) {
@@ -377,12 +383,14 @@ static void checkLanguageSettings(Editor &window, bool systemChinese) {
         require(savedInterfaceLanguage() == (accept ? after : before), "persisted interface language");
     };
     select("system", "zh_CN", true);
-    require(fastmark_uses_chinese() && mode->text() == "双栏", "switch to Chinese");
+    require(fastmark_uses_chinese(), "switch to Chinese");
+    requireActionText(mode, "双栏");
     select("zh_CN", "en", false);
     require(fastmark_uses_chinese(), "cancel language change");
     checkMenu(true);
     select("zh_CN", "en", true);
-    require(!fastmark_uses_chinese() && mode->text() == "Split View", "switch to English");
+    require(!fastmark_uses_chinese(), "switch to English");
+    requireActionText(mode, "Split View");
     checkMenu(false);
     select("en", "system", true);
     require(fastmark_uses_chinese() == systemChinese, "restore system language");
@@ -420,7 +428,8 @@ static void checkPlugins(Translations &translations, const QString &root, const 
     Editor window(translations, false, root);
     window.show();
     const auto original = window.palette().base().color();
-    const auto originalLabel = window.findChild<QAction *>("mode1")->text();
+    auto *mode = window.findChild<QAction *>("mode1");
+    const auto originalLabel = mode->text().remove('&');
     auto *split = qobject_cast<QSplitter *>(window.centralWidget());
     auto *manage = window.findChild<QAction *>("managePlugins");
     require(manage && split, "plugin manager action");
@@ -464,7 +473,7 @@ static void checkPlugins(Translations &translations, const QString &root, const 
             "live theme and layout");
     require(window.preview->font().family() == "serif" && window.source->font().family() == "Fastmark Script",
             "preview and source fonts");
-    require(window.findChild<QAction *>("mode1")->text() == QStringLiteral("双栏"), "install language pack");
+    requireActionText(mode, "双栏");
     auto *copy = pluginAction(window, "copyMarkdown");
     auto *paste = pluginAction(window, "pasteMarkdown");
     require(copy && paste, "loaded native plugin actions");
@@ -488,7 +497,8 @@ static void checkPlugins(Translations &translations, const QString &root, const 
     select(false);
     until([&] { return hasPreview(originalText); }, "built-in rendering before or after enabling Markdown Tools");
     require(!pluginAction(window, "copyMarkdown") && split->orientation() == Qt::Horizontal &&
-                window.findChild<QAction *>("mode1")->text() == originalLabel && window.palette().base().color() == original, "deactivate plugin contributions");
+                window.palette().base().color() == original, "deactivate plugin contributions");
+    requireActionText(mode, originalLabel);
     require(window.source->document()->isModified() && window.source->document()->isUndoAvailable() &&
                 window.source->markdownText() == originalText, "preserve draft and undo history");
     select(true);
@@ -655,7 +665,7 @@ extern "C" int fastmark_kde_test(bool software, const char *longExample, const c
         tick(10);
         const bool zh = fastmark_uses_chinese();
         require(window.windowTitle().startsWith(zh ? "未命名" : "Untitled"), "localized window title");
-        require(window.findChild<QAction *>("mode1")->text() == (zh ? "双栏" : "Split View"), "localized view action");
+        requireActionText(window.findChild<QAction *>("mode1"), zh ? "双栏" : "Split View");
         checkPreviewReactivation();
         checkFormulaLayouts();
         checkStretchyDelimiters();
