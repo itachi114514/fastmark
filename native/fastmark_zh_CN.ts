@@ -161,6 +161,10 @@
   <context>
     <name>Plugins</name>
     <message>
+      <source>Retry</source>
+      <translation>重试</translation>
+    </message>
+    <message>
       <source>Invalid plugin folder name.</source>
       <translation>插件文件夹名称无效。</translation>
     </message>
@@ -253,10 +257,6 @@
       <translation>无法安装 %1</translation>
     </message>
     <message>
-      <source>Choose the Fastmark checkout or its plugins folder</source>
-      <translation>选择 Fastmark 仓库或其中的 plugins 目录</translation>
-    </message>
-    <message>
       <source>Could not store the downloaded file.</source>
       <translation>无法保存下载的文件。</translation>
     </message>
@@ -283,10 +283,6 @@
     <message>
       <source>Loading plugin catalog…</source>
       <translation>正在读取插件列表…</translation>
-    </message>
-    <message>
-      <source>Local Checkout…</source>
-      <translation>本地仓库…</translation>
     </message>
     <message>
       <source>Missing plugin.json. Choose an installable plugin folder.</source>

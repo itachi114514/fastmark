@@ -571,6 +571,31 @@ static void checkPluginInstallation(Translations &translations, const QString &e
     require(installPluginFolder({root}, packages.filePath("markdown-tools")).isEmpty() &&
                 !pluginAction(window, "copyMarkdown"), "install compiled native plugin without activating it");
     const auto catalog = QDir(examples).absoluteFilePath("../plugins/catalog.json");
+    // Exercise recovery without depending on the availability of GitHub.
+    const auto missing = work.filePath("retry-catalog.json");
+    QElapsedTimer deadline;
+    deadline.start();
+    QTimer driver;
+    bool retried = false, recovered = false;
+    QObject::connect(&driver, &QTimer::timeout, [&] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog || dialog->objectName() != "pluginCatalog")
+            return;
+        auto *retry = dialog->findChild<QPushButton *>("catalogRetry");
+        auto *install = dialog->findChild<QPushButton *>("catalogInstall");
+        if (!retried && retry->isVisible() && !install->isVisible()) {
+            retried = QFile::copy(catalog, missing);
+            if (retried)
+                retry->click();
+        }
+        recovered = retried && !retry->isVisible() && install->isVisible() && install->isEnabled();
+        if (recovered || deadline.elapsed() > 4000)
+            dialog->reject();
+    });
+    driver.start(10);
+    browsePluginCatalog(&window, {root}, QUrl::fromLocalFile(missing));
+    driver.stop();
+    require(recovered, "retry loads the catalog and makes installation available");
     require(installFromTestCatalog(catalog, root, "Paper") == QStringList{"paper"} && root.exists("paper/plugin.json"),
             "install Paper from repository");
     require(installFromTestCatalog(catalog, root, "Midnight") == QStringList{"midnight"} && root.exists("midnight/plugin.json"),

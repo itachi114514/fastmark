@@ -6,9 +6,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFile>
-#include <QFileDialog>
 #include <QFileInfo>
-#include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -29,15 +27,6 @@ namespace {
 QString tr(const char *s) { return QCoreApplication::translate("Plugins", s); }
 
 const QUrl githubCatalog(QStringLiteral("https://raw.githubusercontent.com/itachi114514/fastmark/main/plugins/catalog.json"));
-
-QUrl defaultCatalog() {
-    // Cargo checkout builds can browse unpublished plugins and work offline.
-    QDir dir(QCoreApplication::applicationDirPath());
-    if ((dir.dirName() == "release" || dir.dirName() == "debug") && dir.cdUp() && dir.dirName() == "target" &&
-        dir.cdUp() && dir.exists(".git") && dir.exists("plugins/catalog.json"))
-        return QUrl::fromLocalFile(dir.filePath("plugins/catalog.json"));
-    return githubCatalog;
-}
 
 struct Entry {
     QString id, name, description;
@@ -91,16 +80,6 @@ class CatalogDialog final : public QDialog {
         setWindowTitle(::tr("Official Plugins"));
         setObjectName("pluginCatalog");
         auto *layout = new QVBoxLayout(this);
-        location = new QLabel;
-        location->setTextFormat(Qt::PlainText);
-        location->setWordWrap(true);
-        auto *sources = new QHBoxLayout;
-        sources->addWidget(location, 1);
-        github = new QPushButton("GitHub");
-        local = new QPushButton(::tr("Local Checkout…"));
-        sources->addWidget(github);
-        sources->addWidget(local);
-        layout->addLayout(sources);
         list = new QListWidget;
         list->setObjectName("catalogList");
         layout->addWidget(list);
@@ -112,25 +91,14 @@ class CatalogDialog final : public QDialog {
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
         install = buttons->addButton(::tr("Install"), QDialogButtonBox::ActionRole);
         install->setObjectName("catalogInstall");
-        retry = buttons->addButton(::tr("Refresh"), QDialogButtonBox::ActionRole);
+        retry = buttons->addButton(::tr("Retry"), QDialogButtonBox::ActionRole);
+        retry->setObjectName("catalogRetry");
 
         layout->addWidget(buttons);
         connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
         connect(list, &QListWidget::currentRowChanged, this, [this] { updateInstall(); });
         connect(install, &QPushButton::clicked, this, [this] { startInstall(); });
         connect(retry, &QPushButton::clicked, this, [this] { loadCatalog(); });
-        connect(github, &QPushButton::clicked, this, [this] {
-            catalog = githubCatalog;
-            loadCatalog();
-        });
-        connect(local, &QPushButton::clicked, this, [this] {
-            const auto root = QFileDialog::getExistingDirectory(this, ::tr("Choose the Fastmark checkout or its plugins folder"));
-            if (root.isEmpty())
-                return;
-            const QDir dir(root);
-            catalog = QUrl::fromLocalFile(dir.filePath(dir.exists("catalog.json") ? "catalog.json" : "plugins/catalog.json"));
-            loadCatalog();
-        });
         resize(580, 350);
         loadCatalog();
     }
@@ -147,12 +115,12 @@ class CatalogDialog final : public QDialog {
 
   private:
     const QList<QDir> &roots;
-    QUrl catalog;
+    const QUrl catalog;
     QNetworkAccessManager network;
     QNetworkReply *current = nullptr;
     QList<Entry> entries;
-    QPushButton *install, *local, *retry, *github;
-    QLabel *location, *status;
+    QPushButton *install, *retry;
+    QLabel *status;
     QListWidget *list;
     std::unique_ptr<QTemporaryDir> staging;
     QStringList pending;
@@ -167,9 +135,7 @@ class CatalogDialog final : public QDialog {
         pending.clear();
         status->setText(message);
         list->setEnabled(true);
-        local->setEnabled(true);
-        github->setEnabled(true);
-        retry->setEnabled(true);
+        retry->setVisible(entries.isEmpty());
         updateInstall();
     }
 
@@ -211,18 +177,8 @@ class CatalogDialog final : public QDialog {
     }
 
     void loadCatalog() {
-        if (current) {
-            current->disconnect(this);
-            current->abort();
-            current->deleteLater();
-            current = nullptr;
-        }
-        github->setVisible(catalog.isLocalFile());
-        entries.clear();
-        list->clear();
-        updateInstall();
-        location->setText(catalog.isLocalFile() ? QDir::toNativeSeparators(catalog.toLocalFile())
-                                                : QStringLiteral("GitHub · itachi114514/fastmark · plugins"));
+        retry->hide();
+        install->hide();
         status->setText(::tr("Loading plugin catalog…"));
         auto buffer = std::make_shared<QBuffer>();
         buffer->open(QIODevice::WriteOnly);
@@ -237,8 +193,10 @@ class CatalogDialog final : public QDialog {
                 const auto label = pluginInstalled(roots, entry.id) ? ::tr("%1 (installed)").arg(entry.name) : entry.name;
                 list->addItem(label + "\n" + entry.description);
             }
-            if (!entries.isEmpty())
+            if (!entries.isEmpty()) {
                 list->setCurrentRow(0);
+                install->show();
+            }
             status->setText(entries.isEmpty() ? ::tr("No plugins in this catalog.") : QString());
         });
     }
@@ -261,9 +219,6 @@ class CatalogDialog final : public QDialog {
         pending = entry.files.keys();
         list->setEnabled(false);
         install->setEnabled(false);
-        local->setEnabled(false);
-        github->setEnabled(false);
-        retry->setEnabled(false);
         downloadNext();
     }
 
@@ -303,7 +258,7 @@ class CatalogDialog final : public QDialog {
 } // namespace
 
 QStringList browsePluginCatalog(QWidget *parent, const QList<QDir> &roots, const QUrl &catalog) {
-    CatalogDialog dialog(parent, roots, catalog.isEmpty() ? defaultCatalog() : catalog);
+    CatalogDialog dialog(parent, roots, catalog.isEmpty() ? githubCatalog : catalog);
     dialog.exec();
     return dialog.installed;
 }
