@@ -162,6 +162,10 @@ For 4 KiB, 64 KiB, 512 KiB and 2 MiB files, Fastmark’s median time to first pr
 
 Report issues on GitHub. For preview discrepancies, include a minimal Markdown example, the Fastmark version (`fastmark --version`), and the expected output. Run the unit tests before opening a pull request. For interface changes, also run the graphical regression test.
 
+## Acknowledgments
+
+Thank you to [@MuBai-He](https://github.com/MuBai-He) for adding a Make-based build and app installer for macOS and improving the toolbar and split-pane editor layout on macOS and Linux. See [#1](https://github.com/itachi114514/fastmark/pull/1) and [#3](https://github.com/itachi114514/fastmark/pull/3).
+
 ## License
 
 Fastmark’s code is distributed under the [MIT License](../LICENSE). The bundled math fonts use the [SIL Open Font License 1.1](../assets/math/OFL.txt).

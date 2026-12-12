@@ -162,6 +162,10 @@ Rust 的文件读写与 Markdown 解析位于 [src/](src/)，Qt/KDE 编辑器与
 
 欢迎通过 GitHub Issues 报告问题。涉及预览差异时，请附上能复现问题的最小 Markdown 示例、Fastmark 版本（`fastmark --version`）和预期显示效果。提交 Pull Request 前请运行单元测试，涉及界面交互的修改也请运行图形回归测试。
 
+## 致谢
+
+感谢 [@MuBai-He](https://github.com/MuBai-He) 为 macOS 添加基于 Make 的构建与应用安装支持，并改进 macOS 和 Linux 上的工具栏与双栏编辑布局。相关贡献见 [#1](https://github.com/itachi114514/fastmark/pull/1) 和 [#3](https://github.com/itachi114514/fastmark/pull/3)。
+
 ## 许可证
 
 Fastmark 的项目代码采用 [MIT 许可证](LICENSE)。随程序分发的数学字体采用 [SIL Open Font License 1.1](assets/math/OFL.txt)。
