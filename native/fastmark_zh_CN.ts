@@ -209,12 +209,88 @@
       <translation>管理插件</translation>
     </message>
     <message>
-      <source>Recovery mode. Changes take effect on the next normal start.</source>
-      <translation>恢复模式。更改将在下次正常启动时生效。</translation>
+      <source>Recovery mode. Enable and disable changes apply on the next normal start.</source>
+      <translation>恢复模式下，启用和停用将在下次正常启动时生效。</translation>
     </message>
     <message>
-      <source>Drop plugin folders here to install them. Native plugins run with your permissions.</source>
-      <translation>将插件文件夹拖到这里即可安装。原生插件拥有与你相同的系统权限。</translation>
+      <source>Installed</source>
+      <translation>已安装</translation>
+    </message>
+    <message>
+      <source>Install from Folder…</source>
+      <translation>从文件夹安装…</translation>
+    </message>
+    <message>
+      <source>Plugin</source>
+      <translation>插件</translation>
+    </message>
+    <message>
+      <source>Status</source>
+      <translation>状态</translation>
+    </message>
+    <message>
+      <source>You can also drop plugin folders here.</source>
+      <translation>也可以将插件文件夹拖到这里安装。</translation>
+    </message>
+    <message>
+      <source>No plugins installed.</source>
+      <translation>尚未安装插件。</translation>
+    </message>
+    <message>
+      <source>Enable</source>
+      <translation>启用</translation>
+    </message>
+    <message>
+      <source>Disable</source>
+      <translation>停用</translation>
+    </message>
+    <message>
+      <source>Enabled</source>
+      <translation>已启用</translation>
+    </message>
+    <message>
+      <source>Enabled on next normal start</source>
+      <translation>下次正常启动时启用</translation>
+    </message>
+    <message>
+      <source>Disabled</source>
+      <translation>已停用</translation>
+    </message>
+    <message>
+      <source>Error</source>
+      <translation>错误</translation>
+    </message>
+    <message>
+      <source>Uninstall…</source>
+      <translation>卸载…</translation>
+    </message>
+    <message>
+      <source>Uninstall %1?</source>
+      <translation>卸载 %1？</translation>
+    </message>
+    <message>
+      <source>Remove the installed plugin folder?</source>
+      <translation>要移除以下插件安装目录吗？</translation>
+    </message>
+    <message>
+      <source>Uninstall</source>
+      <translation>卸载</translation>
+    </message>
+    <message>
+      <source>Uninstalled %1</source>
+      <translation>已卸载 %1</translation>
+    </message>
+    <message>
+      <source>Cannot uninstall %1. Close other Fastmark windows and try again.</source>
+      <translation>无法卸载 %1。请关闭其他 Fastmark 窗口后重试。</translation>
+    </message>
+    <message>
+      <source>Plugin uninstalled. Could not delete %1.</source>
+      <translation>插件已卸载，但未能删除 %1。</translation>
+    </message>
+    <message>
+      <source>Plugin folder has changed. Refresh and try again.</source>
+      <translation>插件目录已更改，请刷新后重试。</translation>
     </message>
     <message>
       <source>Open Plugin Folder</source>
@@ -237,8 +313,8 @@
       <translation>已存在同名插件目录：%1</translation>
     </message>
     <message>
-      <source>Another plugin installation is finishing. Try again.</source>
-      <translation>另一项插件安装正在完成，请重试。</translation>
+      <source>Another plugin operation is in progress. Try again.</source>
+      <translation>另一项插件操作正在进行，请稍后重试。</translation>
     </message>
     <message>
       <source>Cannot copy plugin entry: %1</source>
@@ -295,10 +371,6 @@
     <message>
       <source>Official Plugins</source>
       <translation>官方插件</translation>
-    </message>
-    <message>
-      <source>Official Plugins…</source>
-      <translation>官方插件…</translation>
     </message>
     <message>
       <source>The plugin folder contains the installation directory.</source>

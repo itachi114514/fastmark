@@ -6,12 +6,12 @@ Linux 默认插件目录为 `~/.local/share/fastmark/plugins/`。设置了 `XDG_
 
 ## 试用 Paper
 
-1. 打开“插件 → 管理插件… → 官方插件…”。窗口会从 GitHub 自动加载官方列表，选择 **Paper** 并点击“安装”。如果列表加载失败，可点击“重试”。
-2. 已有插件文件夹时，直接将整个 [paper](../plugins/paper) 文件夹拖入管理窗口。可以一次拖入多个插件，安装结果会逐项显示。安装器复制整个目录，遇到同名安装会保留已有文件。原生插件需要拖入编译后的目录，其中应包含 `plugin.json` 和本平台的动态库。
-3. 在管理窗口勾选 **Paper** 并确认。切换到双栏视图可以看到上下排列的编辑区和预览区。安装立即写入磁盘，勾选或取消勾选在确认后生效。
-4. 取消勾选并确认可立即停用。要卸载，停用后删除该目录。Qt 可将已加载的原生库保留在内存中直到进程退出。升级原生库时请先退出 Fastmark，替换插件文件，再重新启动。
+1. 打开“插件 → 管理插件… → 官方插件”。窗口会从 GitHub 自动加载官方列表，选择 **Paper** 并点击“安装”。如果列表加载失败，可点击“重试”。
+2. 已有插件文件夹时，可点击“从文件夹安装…”，或将整个 [paper](../plugins/paper) 文件夹拖入管理窗口。可以一次拖入多个插件，安装结果会逐项显示。安装器复制整个目录，遇到同名安装会保留已有文件。原生插件需要拖入编译后的目录，其中应包含 `plugin.json` 和本平台的动态库。
+3. 在“已安装”页选中 **Paper**，点击“启用”。切换到双栏视图可以看到上下排列的编辑区和预览区。
+4. 点击“停用”可立即恢复原有布局。点击“卸载…”并确认，会停用插件并移除安装目录。从其他文件夹安装时，原始文件夹会保留。升级原生库时请先退出 Fastmark，替换插件文件，再重新启动。
 
-启动时只读取已启用插件。管理窗口会列出已安装的插件和加载错误。原生插件在应用进程内以当前用户权限执行，可以访问文档、文件和其他程序。如果插件使应用无法正常启动，运行 `fastmark --no-plugins`，在管理窗口取消勾选该插件后正常重启。
+启动时只读取已启用插件。管理窗口会列出已安装的插件和加载错误。原生插件在应用进程内以当前用户权限执行，可以访问文档、文件和其他程序。如果插件使应用无法正常启动，运行 `fastmark --no-plugins`，在管理窗口停用该插件后正常重启。
 
 ## 编写资源包
 
@@ -37,7 +37,7 @@ Linux 默认插件目录为 `~/.local/share/fastmark/plugins/`。设置了 `XDG_
 | `fonts` | 随包字体文件名的数组，例如 `["ExampleSerif.ttf"]`。启用时注册，停用时释放。 |
 | `sourceFont`、`previewFont` | 源码和预览使用的字体家族名称，可引用系统字体或随包字体。 |
 | `split` | `horizontal` 为左右分栏，`vertical` 为上下分栏。 |
-| `translation` | Qt Linguist 编译的 `.qm` 文件名。可以参考 [Fastmark 的翻译源文件](../native/fastmark_zh_CN.ts)。勾选语言包便会覆盖对应界面文案，缺少的条目继续使用设置中的语言。命令行帮助和 Rust 文件错误使用内置语言。 |
+| `translation` | Qt Linguist 编译的 `.qm` 文件名。可以参考 [Fastmark 的翻译源文件](../native/fastmark_zh_CN.ts)。启用语言包便会覆盖对应界面文案，缺少的条目继续使用设置中的语言。命令行帮助和 Rust 文件错误使用内置语言。 |
 | `library` | 可选 Qt 原生插件文件名，包含本平台的扩展名。 |
 
 清单引用的文件都放在 `plugin.json` 同级目录。多个插件设置同一个选项时，按 ID 的字典序排列，排在后面的设置优先。停用后会重新应用其余插件的设置。
@@ -52,7 +52,7 @@ cmake --build target/examples/markdown-tools-build --config Release
 cmake --install target/examples/markdown-tools-build --config Release --prefix target/plugin-packages
 ```
 
-将生成的 `target/plugin-packages/markdown-tools` 文件夹拖入管理窗口，勾选并确认启用。在文档中输入 `!! 这是一条提示`，即可看到自定义预览。插件菜单里的 **Copy Document as Markdown** 会导出当前文档，**Insert Markdown from Clipboard** 会在光标或选区处插入内容，可以撤销。
+将生成的 `target/plugin-packages/markdown-tools` 文件夹拖入管理窗口，选中该插件并点击“启用”。在文档中输入 `!! 这是一条提示`，即可看到自定义预览。插件菜单里的 **Copy Document as Markdown** 会导出当前文档，**Insert Markdown from Clipboard** 会在光标或选区处插入内容，可以撤销。
 
 插件只依赖[公开头文件 fastmarkplugin.h](../native/fastmarkplugin.h) 和自己使用的 Qt 模块。将示例移出仓库后可通过 `-DFASTMARK_SDK=/path/to/headers` 指定头文件目录。原生模块需匹配宿主平台、CPU 架构和 Qt/C++ 二进制环境，Windows 版本使用与宿主一致的 MSYS2 UCRT64 工具链。请为每个目标平台分别构建和分发。仅含资源的插件可共享同一份目录。
 

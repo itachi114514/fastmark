@@ -3,7 +3,7 @@
 #include <QBuffer>
 #include <QCoreApplication>
 #include <QCryptographicHash>
-#include <QDialog>
+#include <QWidget>
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QFileInfo>
@@ -73,11 +73,10 @@ bool parseCatalog(const QByteArray &bytes, QList<Entry> &entries) {
     return true;
 }
 
-class CatalogDialog final : public QDialog {
+class CatalogPage final : public QWidget {
   public:
-    CatalogDialog(QWidget *parent, const QList<QDir> &roots, const QUrl &url)
-        : QDialog(parent), roots(roots), catalog(url) {
-        setWindowTitle(::tr("Official Plugins"));
+    CatalogPage(QWidget *parent, const QList<QDir> &roots, const QUrl &url, std::function<void(const QString &)> installed)
+        : QWidget(parent), roots(roots), catalog(url), installed(std::move(installed)) {
         setObjectName("pluginCatalog");
         auto *layout = new QVBoxLayout(this);
         list = new QListWidget;
@@ -88,22 +87,19 @@ class CatalogDialog final : public QDialog {
         status->setTextFormat(Qt::PlainText);
         status->setWordWrap(true);
         layout->addWidget(status);
-        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
+        auto *buttons = new QDialogButtonBox;
         install = buttons->addButton(::tr("Install"), QDialogButtonBox::ActionRole);
         install->setObjectName("catalogInstall");
         retry = buttons->addButton(::tr("Retry"), QDialogButtonBox::ActionRole);
         retry->setObjectName("catalogRetry");
 
         layout->addWidget(buttons);
-        connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
         connect(list, &QListWidget::currentRowChanged, this, [this] { updateInstall(); });
         connect(install, &QPushButton::clicked, this, [this] { startInstall(); });
         connect(retry, &QPushButton::clicked, this, [this] { loadCatalog(); });
-        resize(580, 350);
-        loadCatalog();
     }
 
-    ~CatalogDialog() override {
+    ~CatalogPage() override {
         if (current) {
             current->disconnect(this);
             current->abort();
@@ -111,11 +107,24 @@ class CatalogDialog final : public QDialog {
         }
     }
 
-    QStringList installed;
+  protected:
+    void showEvent(QShowEvent *event) override {
+        QWidget::showEvent(event);
+        if (!opened) {
+            opened = true;
+            loadCatalog();
+        } else {
+            for (int i = 0; i < entries.size(); ++i)
+                updateLabel(i);
+            updateInstall();
+        }
+    }
 
   private:
-    const QList<QDir> &roots;
+    const QList<QDir> roots;
     const QUrl catalog;
+    std::function<void(const QString &)> installed;
+    bool opened = false;
     QNetworkAccessManager network;
     QNetworkReply *current = nullptr;
     QList<Entry> entries;
@@ -125,9 +134,18 @@ class CatalogDialog final : public QDialog {
     std::unique_ptr<QTemporaryDir> staging;
     QStringList pending;
 
+    void updateLabel(int row) {
+        const auto &entry = entries[row];
+        const auto name = pluginInstalled(roots, entry.id) ? ::tr("%1 (installed)").arg(entry.name) : entry.name;
+        list->item(row)->setText(name + "\n" + entry.description);
+    }
+
     void updateInstall() {
         const int row = list->currentRow();
-        install->setEnabled(!staging && row >= 0 && row < entries.size() && !pluginInstalled(roots, entries[row].id));
+        const bool selected = row >= 0 && row < entries.size();
+        const bool present = selected && pluginInstalled(roots, entries[row].id);
+        install->setText(present ? ::tr("Installed") : ::tr("Install"));
+        install->setEnabled(!staging && selected && !present);
     }
 
     void finishInstall(const QString &message) {
@@ -189,9 +207,9 @@ class CatalogDialog final : public QDialog {
                 return;
             }
             entries = std::move(parsed);
-            for (const auto &entry : entries) {
-                const auto label = pluginInstalled(roots, entry.id) ? ::tr("%1 (installed)").arg(entry.name) : entry.name;
-                list->addItem(label + "\n" + entry.description);
+            for (int i = 0; i < entries.size(); ++i) {
+                list->addItem(QString());
+                updateLabel(i);
             }
             if (!entries.isEmpty()) {
                 list->setCurrentRow(0);
@@ -228,8 +246,8 @@ class CatalogDialog final : public QDialog {
         if (pending.isEmpty()) {
             const auto error = installStagedPlugin(roots, *staging, entry.id);
             if (error.isEmpty()) {
-                installed.append(entry.id);
-                list->currentItem()->setText(::tr("%1 (installed)").arg(entry.name) + "\n" + entry.description);
+                updateLabel(list->currentRow());
+                installed(entry.id);
             }
             finishInstall(error.isEmpty() ? ::tr("Installed %1").arg(entry.name) : error);
             return;
@@ -257,8 +275,7 @@ class CatalogDialog final : public QDialog {
 };
 } // namespace
 
-QStringList browsePluginCatalog(QWidget *parent, const QList<QDir> &roots, const QUrl &catalog) {
-    CatalogDialog dialog(parent, roots, catalog.isEmpty() ? githubCatalog : catalog);
-    dialog.exec();
-    return dialog.installed;
+QWidget *createPluginCatalog(QWidget *parent, const QList<QDir> &roots, std::function<void(const QString &)> installed,
+                             const QUrl &catalog) {
+    return new CatalogPage(parent, roots, catalog.isEmpty() ? githubCatalog : catalog, std::move(installed));
 }

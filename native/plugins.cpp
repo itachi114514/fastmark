@@ -18,10 +18,14 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
-#include <QListWidget>
-#include <QMenu>
+#include <QFileDialog>
+#include <QHeaderView>
+#include <QTabWidget>
+#include <QToolButton>
+#include <QTreeWidget>
 #include <QMessageBox>
 #include <QMetaEnum>
+#include <QPainter>
 #include <QPluginLoader>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -29,6 +33,7 @@
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTranslator>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -49,6 +54,22 @@ bool pluginInstalled(const QList<QDir> &roots, const QString &id) {
 namespace {
 constexpr auto enabledKey = "plugins/enabled";
 QString tr(const char *s) { return QCoreApplication::translate("Plugins", s); }
+
+QIcon statusLight(QColor color) {
+    QPixmap dot(28, 28);
+    dot.setDevicePixelRatio(2);
+    dot.fill(Qt::transparent);
+    QPainter painter(&dot);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(color.darker(125));
+    painter.setBrush(color);
+    painter.drawEllipse(QRectF(2, 2, 10, 10));
+    painter.end();
+    QIcon icon(dot);
+    icon.addPixmap(dot, QIcon::Selected);
+    return icon;
+}
+
 QStringList enabledIds() {
     auto ids = QSettings().value(enabledKey).toStringList();
     ids.removeDuplicates();
@@ -156,38 +177,19 @@ Manifest readManifest(const QList<QDir> &roots, const QString &id) {
     }
     return m;
 }
-class PluginDialog final : public QDialog {
-  public:
-    using QDialog::QDialog;
-    std::function<void(const QList<QUrl> &)> install;
-
-  protected:
-    void dragEnterEvent(QDragEnterEvent *event) override {
-        const auto urls = event->mimeData()->urls();
-        if (event->possibleActions().testFlag(Qt::CopyAction) && !urls.isEmpty() &&
-            std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
-                return url.isLocalFile() && QFileInfo(url.toLocalFile()).isDir();
-            })) {
-            event->setDropAction(Qt::CopyAction);
-            event->accept();
-        }
+// Only a visible, direct child of a plugin root may be offered for uninstall.
+QFileInfo installedFolder(const QList<QDir> &roots, const QString &id) {
+    if (id.isEmpty() || id.startsWith('.') || QFileInfo(id).fileName() != id)
+        return {};
+    for (const auto &root : roots) {
+        const QFileInfo entry(root, id);
+        if (entry.isDir() || entry.isSymLink())
+            return entry;
+        if (entry.exists())
+            break;
     }
-
-    void dragMoveEvent(QDragMoveEvent *event) override {
-        if (event->possibleActions().testFlag(Qt::CopyAction)) {
-            event->setDropAction(Qt::CopyAction);
-            event->accept();
-        }
-    }
-
-    void dropEvent(QDropEvent *event) override {
-        if (event->possibleActions().testFlag(Qt::CopyAction)) {
-            event->setDropAction(Qt::CopyAction);
-            event->accept();
-            install(event->mimeData()->urls());
-        }
-    }
-};
+    return {};
+}
 } // namespace
 
 QString installPluginFolder(const QList<QDir> &roots, const QString &path) {
@@ -239,7 +241,7 @@ QString installStagedPlugin(const QList<QDir> &roots, const QTemporaryDir &stagi
         return tr("Incompatible native plugin.");
     QLockFile lock(root.filePath(".install.lock"));
     if (!lock.tryLock(0))
-        return tr("Another plugin installation is finishing. Try again.");
+        return tr("Another plugin operation is in progress. Try again.");
     if (pluginInstalled(roots, id))
         return tr("Already installed: %1").arg(id);
     if (!temp.rename(id, root.absoluteFilePath(id)))
@@ -280,6 +282,7 @@ struct Plugins::Package {
             fonts.append(id);
         }
         if (!manifest.library.isEmpty()) {
+            loader.setLoadHints({});
             loader.setFileName(manifest.library);
             if (loader.metaData().value("IID").toString() != FastmarkPlugin_iid)
                 return tr("Incompatible native plugin.");
@@ -388,102 +391,291 @@ void Plugins::apply(const QStringList &ids) {
         editor.statusBar()->clearMessage();
 }
 
-void Plugins::manage() {
-    PluginDialog dialog(&editor);
-    dialog.setAcceptDrops(true);
-    dialog.setWindowTitle(tr("Manage Plugins"));
-    auto *layout = new QVBoxLayout(&dialog);
-    auto *hint = new QLabel(bypass ? tr("Recovery mode. Changes take effect on the next normal start.")
-                                   : tr("Drop plugin folders here to install them. Native plugins run with your permissions."));
-    hint->setWordWrap(true);
-    layout->addWidget(hint);
-    auto *list = new QListWidget;
-    list->setAcceptDrops(false);
-    list->viewport()->setAcceptDrops(false);
-    layout->addWidget(list);
-    auto *status = new QLabel;
-    status->setObjectName("installStatus");
-    status->setTextFormat(Qt::PlainText);
-    status->setWordWrap(true);
-    status->hide();
-    layout->addWidget(status);
-    const auto enabled = enabledIds();
-    auto refresh = [&](QStringList checked) {
-        list->clear();
-        auto ids = enabled;
-        for (const auto &root : roots)
-            ids.append(root.entryList(QDir::Dirs | QDir::NoDotAndDotDot));
-        ids.append(checked);
-        ids.removeDuplicates();
+QString Plugins::setEnabled(const QString &id, bool enable) {
+    const auto &root = roots.first();
+    if (!root.mkpath("."))
+        return tr("Cannot open %1").arg(root.absolutePath());
+    QLockFile lock(root.filePath(".install.lock"));
+    if (!lock.tryLock(0))
+        return tr("Another plugin operation is in progress. Try again.");
+    auto ids = enabledIds();
+    ids.removeAll(id);
+    if (enable) {
+        const auto manifest = readManifest(roots, id);
+        if (!manifest.error.isEmpty())
+            return manifest.error;
+        ids.append(id);
         ids.sort();
+    }
+    QSettings().setValue(enabledKey, ids);
+    if (!bypass)
+        apply(ids);
+    return {};
+}
+
+QString Plugins::uninstall(const QFileInfo &package, const QString &id) {
+    const auto &root = roots.first();
+    if (!root.mkpath("."))
+        return tr("Cannot open %1").arg(root.absolutePath());
+    QLockFile lock(root.filePath(".install.lock"));
+    if (!lock.tryLock(0))
+        return tr("Another plugin operation is in progress. Try again.");
+    if (package.filePath().isEmpty() || installedFolder(roots, id).filePath() != package.filePath())
+        return tr("Plugin folder has changed. Refresh and try again.");
+
+    // Detach the whole directory before deleting its contents. A failed rename
+    // leaves the original installation intact and allows reactivation.
+    QTemporaryDir removed(package.dir().filePath(".uninstall-XXXXXX"));
+    if (!removed.isValid())
+        return tr("Cannot create a temporary plugin folder.");
+    auto ids = enabledIds();
+    ids.removeAll(id);
+    if (!bypass)
+        apply(ids);
+    bool detached;
+    if (package.isJunction())
+        detached = package.dir().rmdir(id);
+    else if (package.isSymLink())
+        detached = QFile::remove(package.filePath());
+    else
+        detached = package.dir().rename(id, removed.filePath("package"));
+    if (!detached) {
+        if (!bypass)
+            apply(enabledIds());
+        return tr("Cannot uninstall %1. Close other Fastmark windows and try again.").arg(id);
+    }
+    QSettings().setValue(enabledKey, ids);
+    if (!removed.remove())
+        return tr("Plugin uninstalled. Could not delete %1.").arg(removed.path());
+    return {};
+}
+
+class PluginDialog final : public QDialog {
+  public:
+    explicit PluginDialog(Plugins &manager) : QDialog(&manager.editor), plugins(manager) {
+        setWindowTitle(::tr("Manage Plugins"));
+        setAcceptDrops(true);
+        auto *layout = new QVBoxLayout(this);
+        if (plugins.bypass) {
+            auto *hint = new QLabel(::tr("Recovery mode. Enable and disable changes apply on the next normal start."));
+            hint->setWordWrap(true);
+            layout->addWidget(hint);
+        }
+        tabs = new QTabWidget;
+        layout->addWidget(tabs);
+        auto *installed = new QWidget;
+        tabs->addTab(installed, ::tr("Installed"));
+        auto *page = new QVBoxLayout(installed);
+        auto *toolbar = new QHBoxLayout;
+        auto *local = new QPushButton(::tr("Install from Folder…"));
+        local->setToolTip(::tr("You can also drop plugin folders here."));
+        toolbar->addWidget(local);
+        toolbar->addStretch();
+        auto *folder = new QPushButton(::tr("Open Plugin Folder"));
+        toolbar->addWidget(folder);
+        connect(folder, &QPushButton::clicked, this, [this] {
+            const auto &root = plugins.roots.first();
+            if (!root.mkpath(".") || !QDesktopServices::openUrl(QUrl::fromLocalFile(root.absolutePath())))
+                status->setText(::tr("Cannot open %1").arg(root.absolutePath()));
+        });
+        auto *rescan = new QToolButton;
+        rescan->setObjectName("refreshPlugins");
+        rescan->setIcon(QIcon::fromTheme("view-refresh", style()->standardIcon(QStyle::SP_BrowserReload)));
+        rescan->setToolTip(::tr("Refresh"));
+        rescan->setAccessibleName(rescan->toolTip());
+        toolbar->addWidget(rescan);
+        connect(rescan, &QToolButton::clicked, this, [this] {
+            status->clear();
+            refresh(selectedId());
+        });
+        page->addLayout(toolbar);
+
+        list = new QTreeWidget;
+        list->setObjectName("installedPlugins");
+        list->setHeaderLabels({::tr("Plugin"), ::tr("Status")});
+        list->setRootIsDecorated(false);
+        list->setItemsExpandable(false);
+        list->setAlternatingRowColors(true);
+        list->setAcceptDrops(false);
+        list->viewport()->setAcceptDrops(false);
+        list->header()->setStretchLastSection(false);
+        list->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+        list->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+        list->setAccessibleName(::tr("Installed"));
+        page->addWidget(list, 1);
+        empty = new QLabel(::tr("No plugins installed."));
+        empty->setAlignment(Qt::AlignCenter);
+        page->addWidget(empty, 1);
+        detail = new QLabel;
+        detail->setTextFormat(Qt::PlainText);
+        detail->setWordWrap(true);
+        page->addWidget(detail);
+        auto *actions = new QHBoxLayout;
+        toggle = new QPushButton;
+        toggle->setObjectName("togglePlugin");
+        uninstall = new QPushButton(::tr("Uninstall…"));
+        uninstall->setObjectName("uninstallPlugin");
+        actions->addWidget(toggle);
+        actions->addWidget(uninstall);
+        actions->addStretch();
+        page->addLayout(actions);
+        status = new QLabel;
+        status->setObjectName("installStatus");
+        status->setTextFormat(Qt::PlainText);
+        status->setWordWrap(true);
+        page->addWidget(status);
+        tabs->addTab(createPluginCatalog(tabs, plugins.roots, [this](const QString &id) {
+            status->clear();
+            refresh(id);
+        }), ::tr("Official Plugins"));
+
+        connect(list, &QTreeWidget::currentItemChanged, this, [this] { updateActions(); });
+        connect(local, &QPushButton::clicked, this, [this] {
+            const auto path = QFileDialog::getExistingDirectory(this, ::tr("Install from Folder…"));
+            if (!path.isEmpty())
+                installFolders({QUrl::fromLocalFile(path)});
+        });
+        connect(toggle, &QPushButton::clicked, this, [this] {
+            const auto id = selectedId();
+            const bool enable = !list->currentItem()->data(0, Enabled).toBool();
+            status->setText(plugins.setEnabled(id, enable));
+            refresh(id);
+        });
+        connect(uninstall, &QPushButton::clicked, this, [this] { confirmUninstall(); });
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
+        connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+        layout->addWidget(buttons);
+        refresh({});
+        resize(600, 400);
+    }
+
+  protected:
+    void dragEnterEvent(QDragEnterEvent *event) override {
+        const auto urls = event->mimeData()->urls();
+        if (event->possibleActions().testFlag(Qt::CopyAction) && !urls.isEmpty() &&
+            std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
+                return url.isLocalFile() && QFileInfo(url.toLocalFile()).isDir();
+            })) {
+            event->setDropAction(Qt::CopyAction);
+            event->accept();
+        }
+    }
+
+    void dragMoveEvent(QDragMoveEvent *event) override {
+        if (event->possibleActions().testFlag(Qt::CopyAction)) {
+            event->setDropAction(Qt::CopyAction);
+            event->accept();
+        }
+    }
+
+    void dropEvent(QDropEvent *event) override {
+        if (event->possibleActions().testFlag(Qt::CopyAction)) {
+            event->setDropAction(Qt::CopyAction);
+            event->accept();
+            installFolders(event->mimeData()->urls());
+        }
+    }
+
+  private:
+    Plugins &plugins;
+    QTabWidget *tabs;
+    QTreeWidget *list;
+    QPushButton *toggle, *uninstall;
+    QLabel *empty, *detail, *status;
+    enum Role { Id = Qt::UserRole, Enabled, Valid, Error };
+
+    QString selectedId() const {
+        return list->currentItem() ? list->currentItem()->data(0, Id).toString() : QString();
+    }
+
+    void updateActions() {
+        const auto *item = list->currentItem();
+        const bool enabled = item && item->data(0, Enabled).toBool();
+        toggle->setText(enabled ? ::tr("Disable") : ::tr("Enable"));
+        toggle->setEnabled(item && (enabled || item->data(0, Valid).toBool()));
+        uninstall->setEnabled(!installedFolder(plugins.roots, selectedId()).filePath().isEmpty());
+        detail->setText(item ? item->data(0, Error).toString() : QString());
+        detail->setVisible(!detail->text().isEmpty());
+    }
+
+    void refresh(const QString &select) {
+        const auto enabled = enabledIds();
+        auto ids = enabled;
+        for (const auto &root : plugins.roots)
+            ids.append(root.entryList(QDir::Dirs | QDir::NoDotAndDotDot));
+        ids.removeDuplicates();
+        ids.sort(Qt::CaseInsensitive);
+        const int previousRow = list->indexOfTopLevelItem(list->currentItem());
+        list->clear();
+        struct Status { QString text; QIcon light; };
+        const Status running{::tr("Enabled"), statusLight(QColor(36, 150, 88))};
+        const Status disabled{::tr("Disabled"), statusLight(QColor(125, 133, 143))};
+        const Status failed{::tr("Error"), statusLight(QColor(210, 68, 68))};
+        const Status pending{::tr("Enabled on next normal start"), statusLight(QColor(193, 135, 28))};
+        const auto &enabledState = plugins.bypass ? pending : running;
         for (const auto &id : ids) {
-            const auto manifest = readManifest(roots, id);
-            const auto error = manifest.error.isEmpty() ? failures.value(id) : manifest.error;
-            const auto title = manifest.name.isEmpty() ? id : QString("%1 (%2)").arg(manifest.name, id);
-            auto *item = new QListWidgetItem(error.isEmpty() ? title : title + "\n" + error, list);
-            item->setData(Qt::UserRole, id);
-            item->setCheckState(checked.contains(id) ? Qt::Checked : Qt::Unchecked);
-            if (!manifest.error.isEmpty() && !checked.contains(id))
-                item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
+            const auto manifest = readManifest(plugins.roots, id);
+            const bool on = enabled.contains(id);
+            const auto error = on && manifest.error.isEmpty() ? plugins.failures.value(id) : manifest.error;
+            const auto &state = !error.isEmpty() ? failed : on ? enabledState : disabled;
+            auto *item = new QTreeWidgetItem(list, {manifest.name.isEmpty() ? id : manifest.name, state.text});
+            item->setIcon(1, state.light);
+            item->setData(0, Id, id);
+            item->setData(0, Valid, manifest.error.isEmpty());
+            item->setData(0, Enabled, on);
+            item->setData(0, Error, error);
+            item->setToolTip(0, id.toHtmlEscaped());
+            if (id == select)
+                list->setCurrentItem(item);
         }
-    };
-    auto selection = [&] {
-        QStringList ids;
-        for (int i = 0; i < list->count(); ++i) {
-            auto *item = list->item(i);
-            if (item->checkState() == Qt::Checked)
-                ids.append(item->data(Qt::UserRole).toString());
+        if (!ids.isEmpty() && !list->currentItem())
+            list->setCurrentItem(list->topLevelItem(qBound(0, previousRow, list->topLevelItemCount() - 1)));
+        empty->setVisible(ids.isEmpty());
+        list->setVisible(!ids.isEmpty());
+        updateActions();
+    }
+
+    void confirmUninstall() {
+        const auto id = selectedId();
+        const auto package = installedFolder(plugins.roots, id);
+        if (package.filePath().isEmpty()) {
+            refresh(id);
+            return;
         }
-        return ids;
-    };
-    dialog.install = [&](const QList<QUrl> &urls) {
+        const auto name = list->currentItem()->text(0);
+        QMessageBox confirm(QMessageBox::Question, ::tr("Uninstall %1?").arg(name),
+                            ::tr("Remove the installed plugin folder?") + "\n" +
+                                QDir::toNativeSeparators(package.absoluteFilePath()),
+                            QMessageBox::Cancel, this);
+        confirm.setTextFormat(Qt::PlainText);
+        auto *remove = confirm.addButton(::tr("Uninstall"), QMessageBox::DestructiveRole);
+        confirm.setDefaultButton(QMessageBox::Cancel);
+        confirm.exec();
+        if (confirm.clickedButton() == remove) {
+            const auto error = plugins.uninstall(package, id);
+            status->setText(error.isEmpty() ? ::tr("Uninstalled %1").arg(name) : error);
+            refresh(id);
+        }
+    }
+
+    void installFolders(const QList<QUrl> &urls) {
         QStringList results;
-        auto checked = selection();
+        auto selected = selectedId();
         for (const auto &url : urls) {
             const auto path = url.toLocalFile();
-            const auto error = installPluginFolder(roots, path);
             const auto id = QFileInfo(path).fileName();
+            const auto error = installPluginFolder(plugins.roots, path);
             if (error.isEmpty())
-                checked.removeAll(id);
-            results.append(error.isEmpty() ? tr("Installed %1").arg(id) : id + ": " + error);
+                selected = id;
+            results.append(error.isEmpty() ? ::tr("Installed %1").arg(id) : id + ": " + error);
         }
-        refresh(checked);
+        tabs->setCurrentIndex(0);
+        refresh(selected);
         status->setText(results.join('\n'));
-        status->show();
-    };
-    refresh(enabled);
-    auto *official = new QPushButton(tr("Official Plugins…"));
-    official->setObjectName("officialPlugins");
-    layout->addWidget(official);
-    QObject::connect(official, &QPushButton::clicked, &dialog, [&] {
-        auto checked = selection();
-        for (const auto &id : browsePluginCatalog(&dialog, roots))
-            checked.removeAll(id);
-        refresh(checked);
-    });
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    auto *folder = buttons->addButton(tr("Open Plugin Folder"), QDialogButtonBox::ActionRole);
-    auto *rescan = buttons->addButton(tr("Refresh"), QDialogButtonBox::ActionRole);
-    QObject::connect(folder, &QPushButton::clicked, &dialog, [&] {
-        const auto &root = roots.first();
-        if (!root.mkpath(".") || !QDesktopServices::openUrl(QUrl::fromLocalFile(root.absolutePath())))
-            QMessageBox::warning(&dialog, dialog.windowTitle(), tr("Cannot open %1").arg(root.absolutePath()));
-    });
-    QObject::connect(rescan, &QPushButton::clicked, &dialog, [&] { refresh(selection()); });
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
-    dialog.resize(540, 320);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    const auto ids = selection();
-    QSettings().setValue(enabledKey, ids);
-    if (!bypass && (ids != enabled || !failures.isEmpty())) {
-        apply(ids);
-        QStringList messages;
-        for (auto it = failures.begin(); it != failures.end(); ++it)
-            messages.append(it.key() + ": " + it.value());
-        if (!messages.isEmpty())
-            QMessageBox::warning(&editor, dialog.windowTitle(), messages.join('\n'));
     }
+};
+
+void Plugins::manage() {
+    PluginDialog dialog(*this);
+    dialog.exec();
 }

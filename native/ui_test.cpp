@@ -12,6 +12,9 @@
 #include <QComboBox>
 #include <QClipboard>
 #include <QListWidget>
+#include <QTreeWidget>
+#include <QToolButton>
+#include <QTabWidget>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -433,30 +436,32 @@ static void checkPlugins(Translations &translations, const QString &root, const 
     auto *split = qobject_cast<QSplitter *>(window.centralWidget());
     auto *manage = window.findChild<QAction *>("managePlugins");
     require(manage && split, "plugin manager action");
-    auto select = [&](bool enabled, bool accept = true) {
+    auto select = [&](bool enabled) {
         bool found = false;
         QTimer::singleShot(0, &window, [&] {
             auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-            auto *list = dialog ? dialog->findChild<QListWidget *>() : nullptr;
-            if (!dialog)
-                return;
-            if (list && list->count() == 3) {
-                found = true;
-                for (int i = 0; i < list->count(); ++i) {
-                    auto *item = list->item(i);
-                    if (item->data(Qt::UserRole) == "broken")
-                        found &= !item->flags().testFlag(Qt::ItemIsEnabled);
-                    else
-                        item->setCheckState(enabled ? Qt::Checked : Qt::Unchecked);
+            auto *list = dialog->findChild<QTreeWidget *>("installedPlugins");
+            auto *toggle = dialog->findChild<QPushButton *>("togglePlugin");
+            auto *remove = dialog->findChild<QPushButton *>("uninstallPlugin");
+            found = list->topLevelItemCount() == 3;
+            for (int i = 0; i < list->topLevelItemCount(); ++i) {
+                auto *item = list->topLevelItem(i);
+                const auto id = item->data(0, Qt::UserRole).toString();
+                list->setCurrentItem(item);
+                const auto light = item->icon(1).pixmap(14, 14).toImage();
+                found &= !light.isNull();
+                if (id == "broken")
+                    found &= !toggle->isEnabled() && remove->isEnabled();
+                else {
+                    toggle->click();
+                    found &= list->currentItem()->icon(1).pixmap(14, 14).toImage() != light;
+                    found &= QSettings().value("plugins/enabled").toStringList().contains(id) == enabled;
                 }
             }
-            if (accept)
-                dialog->accept();
-            else
-                dialog->reject();
+            dialog->reject();
         });
         manage->trigger();
-        require(found, "plugin discovery and incompatible manifest");
+        require(found, "immediate enable/disable and uninstall available for broken manifests");
     };
     window.source->insertPlainText(QStringLiteral("!! 你好"));
     const auto originalText = window.source->markdownText();
@@ -465,8 +470,6 @@ static void checkPlugins(Translations &translations, const QString &root, const 
         return PreviewProbe::current(window.preview) && doc && doc->toPlainText() == text;
     };
     until([&] { return hasPreview(originalText); }, "built-in rendering before or after enabling Markdown Tools");
-    select(true, false);
-    require(!pluginAction(window, "copyMarkdown") && split->orientation() == Qt::Horizontal, "cancel plugin changes");
     select(true);
     until([&] { return hasPreview(QStringLiteral("!  你好")); }, "native plugin callout rendering");
     require(window.palette().base().color() == QColor("#fffaf0") && split->orientation() == Qt::Vertical,
@@ -515,35 +518,37 @@ static void checkPlugins(Translations &translations, const QString &root, const 
 }
 
 static QStringList installFromTestCatalog(const QString &catalog, const QDir &root, const QString &name) {
-    QElapsedTimer deadline;
-    deadline.start();
-    QTimer driver;
-    driver.setInterval(10);
-    bool clicked = false;
-    QObject::connect(&driver, &QTimer::timeout, [&] {
-        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-        if (!dialog || dialog->objectName() != "pluginCatalog")
+    QStringList ids;
+    std::unique_ptr<QWidget> page(createPluginCatalog(nullptr, {root}, [&](const QString &id) { ids.append(id); },
+                                                       QUrl::fromLocalFile(catalog)));
+    page->show();
+    auto *list = page->findChild<QListWidget *>("catalogList");
+    auto *button = page->findChild<QPushButton *>("catalogInstall");
+    until([&] { return list->count() > 0; }, "load test catalog");
+    const auto matches = list->findItems(name + "\n", Qt::MatchStartsWith);
+    require(!matches.isEmpty(), "catalog contains requested plugin");
+    list->setCurrentItem(matches.first());
+    require(button->isEnabled(), "available plugin can be installed");
+    button->click();
+    until([&] { return list->isEnabled(); }, "finish catalog install");
+    require(ids.isEmpty() || !button->isEnabled(), "catalog prevents duplicate installation");
+    return ids;
+}
+
+static void clickUninstall(QDialog *dialog, bool confirm) {
+    QTimer::singleShot(0, dialog, [confirm] {
+        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        if (!box)
             return;
-        auto *list = dialog->findChild<QListWidget *>("catalogList");
-        auto *button = dialog->findChild<QPushButton *>("catalogInstall");
-        if (deadline.elapsed() > 4000 || (clicked && list->isEnabled())) {
-            dialog->reject();
-            return;
-        }
-        if (!clicked) {
-            const auto matches = list->findItems(name + "\n", Qt::MatchStartsWith);
-            if (!matches.empty()) {
-                list->setCurrentItem(matches.first());
-                clicked = button->isEnabled();
-                if (clicked)
-                    button->click();
+        for (auto *button : box->buttons()) {
+            if (box->buttonRole(button) == (confirm ? QMessageBox::DestructiveRole : QMessageBox::RejectRole)) {
+                button->click();
+                return;
             }
         }
+        box->reject();
     });
-    driver.start();
-    const auto ids = browsePluginCatalog(nullptr, {root}, QUrl::fromLocalFile(catalog));
-    require(clicked && deadline.elapsed() < 4000, "catalog listing and installation completed");
-    return ids;
+    dialog->findChild<QPushButton *>("uninstallPlugin")->click();
 }
 
 static void checkPluginInstallation(Translations &translations, const QString &examples, const QDir &packages) {
@@ -559,21 +564,27 @@ static void checkPluginInstallation(Translations &translations, const QString &e
     window.show();
     tick(10);
     bool copied = false;
+    bool refreshed = false;
     QTimer::singleShot(0, &window, [&] {
         auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
         if (!dialog)
             return;
-        auto *list = dialog->findChild<QListWidget *>();
-        if (list) {
-            copied = dropFiles(list->viewport(), {QUrl::fromLocalFile(external.filePath("sample")),
-                                                  QUrl::fromLocalFile(external.filePath("invalid"))}) &&
-                     list->count() == 1 && list->item(0)->checkState() == Qt::Unchecked;
+        auto *list = dialog->findChild<QTreeWidget *>("installedPlugins");
+        copied = dropFiles(dialog, {QUrl::fromLocalFile(external.filePath("sample")),
+                                    QUrl::fromLocalFile(external.filePath("invalid"))}) &&
+                 list->topLevelItemCount() == 1 && list->currentItem()->text(0) == "Sample" &&
+                 QSettings().value("plugins/enabled").toStringList().isEmpty();
+        auto *refresh = dialog->findChild<QToolButton *>("refreshPlugins");
+        if (refresh && refresh->isVisible() && !refresh->icon().isNull() && root.mkdir("manual")) {
+            refresh->click();
+            refreshed = list->topLevelItemCount() == 2 && list->currentItem() && list->currentItem()->text(0) == "Sample";
         }
         dialog->reject();
     });
     window.findChild<QAction *>("managePlugins")->trigger();
     require(copied && QFileInfo::exists(manifest) && root.exists("sample/resources/text") && !root.exists("invalid"),
             "drop copies valid folders, keeps source and leaves installed plugins disabled");
+    require(refreshed, "refresh icon rescans plugin folders and preserves selection");
     writeFile(manifest, R"({"api":1,"name":"Replacement"})");
     require(!installPluginFolder({root}, external.filePath("sample")).isEmpty(), "duplicate plugin rejected");
     QFile saved(root.filePath("sample/plugin.json"));
@@ -583,33 +594,41 @@ static void checkPluginInstallation(Translations &translations, const QString &e
     const auto catalog = QDir(examples).absoluteFilePath("../plugins/catalog.json");
     // Exercise recovery without depending on the availability of GitHub.
     const auto missing = work.filePath("retry-catalog.json");
-    QElapsedTimer deadline;
-    deadline.start();
-    QTimer driver;
-    bool retried = false, recovered = false;
-    QObject::connect(&driver, &QTimer::timeout, [&] {
-        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-        if (!dialog || dialog->objectName() != "pluginCatalog")
-            return;
-        auto *retry = dialog->findChild<QPushButton *>("catalogRetry");
-        auto *install = dialog->findChild<QPushButton *>("catalogInstall");
-        if (!retried && retry->isVisible() && !install->isVisible()) {
-            retried = QFile::copy(catalog, missing);
-            if (retried)
-                retry->click();
-        }
-        recovered = retried && !retry->isVisible() && install->isVisible() && install->isEnabled();
-        if (recovered || deadline.elapsed() > 4000)
-            dialog->reject();
-    });
-    driver.start(10);
-    browsePluginCatalog(&window, {root}, QUrl::fromLocalFile(missing));
-    driver.stop();
-    require(recovered, "retry loads the catalog and makes installation available");
+    {
+        std::unique_ptr<QWidget> page(createPluginCatalog(&window, {root}, [](const QString &) {}, QUrl::fromLocalFile(missing)));
+        page->show();
+        auto *retry = page->findChild<QPushButton *>("catalogRetry");
+        auto *install = page->findChild<QPushButton *>("catalogInstall");
+        until([&] { return retry->isVisible(); }, "catalog offers retry on failure");
+        require(!install->isVisible() && QFile::copy(catalog, missing), "prepare catalog retry");
+        retry->click();
+        until([&] { return install->isVisible() && install->isEnabled(); }, "retry loads the catalog");
+    }
     require(installFromTestCatalog(catalog, root, "Paper") == QStringList{"paper"} && root.exists("paper/plugin.json"),
             "install Paper from repository");
     require(installFromTestCatalog(catalog, root, "Midnight") == QStringList{"midnight"} && root.exists("midnight/plugin.json"),
             "install Midnight from repository");
+    bool removed = false;
+    QTimer::singleShot(0, &window, [&] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        auto *list = dialog->findChild<QTreeWidget *>("installedPlugins");
+        auto *toggle = dialog->findChild<QPushButton *>("togglePlugin");
+        const auto matches = list->findItems("Markdown Tools", Qt::MatchExactly);
+        if (!matches.isEmpty()) {
+            list->setCurrentItem(matches.first());
+            toggle->click();
+            clickUninstall(dialog, false);
+            const bool kept = root.exists("markdown-tools") && pluginAction(window, "copyMarkdown");
+            clickUninstall(dialog, true);
+            removed = kept && !root.exists("markdown-tools") && !pluginAction(window, "copyMarkdown") &&
+                      !QSettings().value("plugins/enabled").toStringList().contains("markdown-tools") &&
+                      list->findItems("Markdown Tools", Qt::MatchExactly).isEmpty();
+        }
+        dialog->reject();
+    });
+    window.findChild<QAction *>("managePlugins")->trigger();
+    require(removed && installPluginFolder({root}, packages.filePath("markdown-tools")).isEmpty(),
+            "cancel keeps active plugin, uninstall removes contributions and installed copy, reinstall succeeds");
     const auto badCatalog = external.filePath("catalog.json");
     writeFile(badCatalog, R"({"api":1,"plugins":[{"id":"invalid","name":"Invalid","files":{"plugin.json":")" +
               QByteArray(64, '0') + R"("}}]})");
@@ -632,6 +651,25 @@ static void checkLinuxPluginFolders(Translations &translations, const QDir &data
     auto *split = qobject_cast<QSplitter *>(window.centralWidget());
     require(split && split->orientation() == Qt::Vertical, "prefer the flat XDG plugin path");
     require(window.preview->font().family() == "serif", "load enabled plugins from the legacy path");
+    // Uninstall the selected copy. A shadowed legacy copy must remain disabled.
+    bool removedCopies = false;
+    QTimer::singleShot(0, &window, [&] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        auto *list = dialog->findChild<QTreeWidget *>("installedPlugins");
+        auto matches = list->findItems("Layout", Qt::MatchExactly);
+        if (!matches.isEmpty()) {
+            list->setCurrentItem(matches.first());
+            clickUninstall(dialog, true);
+            removedCopies = !data.exists(current) && data.exists(previous + "layout/plugin.json") &&
+                            split->orientation() == Qt::Horizontal &&
+                            !QSettings().value("plugins/enabled").toStringList().contains("layout");
+            clickUninstall(dialog, true);
+            removedCopies &= !data.exists(previous + "layout") && window.preview->font().family() == "serif";
+        }
+        dialog->reject();
+    });
+    window.findChild<QAction *>("managePlugins")->trigger();
+    require(removedCopies, "uninstall current and legacy copies separately, preserve other plugins");
     QSettings().remove("plugins/enabled");
 }
 #endif

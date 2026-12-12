@@ -16,6 +16,7 @@ class Plugins {
     void restoreTranslations();
 
   private:
+    friend class PluginDialog;
     struct Package;
     Editor &editor;
     QSplitter *splitter;
@@ -27,5 +28,7 @@ class Plugins {
     QString appliedSourceFont, appliedPreviewFont, appliedSplit;
     std::map<QString, std::unique_ptr<Package>> active;
     QMap<QString, QString> failures;
+    QString setEnabled(const QString &id, bool enable);
+    QString uninstall(const QFileInfo &package, const QString &id);
     void apply(const QStringList &ids);
 };

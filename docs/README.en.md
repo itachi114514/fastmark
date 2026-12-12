@@ -15,7 +15,7 @@ Fastmark supports complex inline and display equations, including nested fractio
 
 ## Plugins
 
-Open **Plugins → Manage Plugins…** and drop an installable plugin folder onto the window, or choose **Official Plugins…**, select a plugin and click **Install**. Check it in the manager and confirm to enable it. The [official catalog](../plugins/) includes Paper and Midnight.
+Open **Plugins → Manage Plugins…**. Install a plugin from the **Official Plugins** tab, choose **Install from Folder…**, or drop a plugin folder onto the window. In **Installed**, select a plugin to enable, disable, or uninstall it. The [official catalog](../plugins/) includes Paper and Midnight.
 
 A JSON manifest can supply colors, fonts, translations and split orientation. Independent native Qt plugins can add rendering syntax, panels and commands that exchange data with other apps. Plugins start disabled. See the [v1 SDK](../native/fastmarkplugin.h), [buildable native example](../examples/plugins/markdown-tools) and [plugin guide in Chinese](plugins.md).
 
