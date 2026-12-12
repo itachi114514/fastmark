@@ -2,7 +2,7 @@
 
 **简体中文** · [English](docs/README.en.md)
 
-Fastmark 是适用于 Linux、macOS 和 Windows 的轻量高性能 Markdown 编辑器和阅读器，由 Rust 编写。Fastmark 的启动速度，滚动加载速度，内存占用与对大型文档的支持均大幅领先其它 11 款主流参测应用。
+Fastmark 是目前最快的跨平台轻量 Markdown 编辑器和阅读器，由 Rust 编写。Fastmark 的启动速度，滚动加载速度，内存占用与对大型文档的支持均大幅领先其它 11 款主流参测应用。
 
 Fastmark 支持各种复杂公式，如行内公式和独立公式，支持嵌套分式、矩阵和多行等式对齐，也支持表格、任务列表、脚注和删除线等常用 Markdown 扩展语法。
 
